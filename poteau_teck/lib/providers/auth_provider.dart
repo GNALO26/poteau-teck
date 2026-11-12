@@ -1,0 +1,195 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/config/sync_config.dart';
+import '../core/constants.dart';
+import '../data/models/app_user.dart';
+import '../data/models/enums.dart';
+import '../data/services/secure_code_service.dart';
+import '../data/sync/sync_auth_service.dart';
+import '../data/sync/sync_events.dart';
+import '../data/sync/sync_session.dart';
+import 'storage_providers.dart';
+
+class AuthState {
+  const AuthState({
+    this.user,
+    this.busy = false,
+    this.error,
+    this.failedAttempts = 0,
+    this.lockedUntil,
+  });
+
+  final AppUser? user;
+  final bool busy;
+  final String? error;
+  final int failedAttempts;
+  final DateTime? lockedUntil;
+
+  bool get isAuthenticated => user != null;
+
+  bool get isOwner => user?.isOwner ?? false;
+
+  bool isLocked(DateTime now) =>
+      lockedUntil != null && now.isBefore(lockedUntil!);
+
+  int remainingSeconds(DateTime now) {
+    if (lockedUntil == null) return 0;
+    final int seconds = lockedUntil!.difference(now).inSeconds;
+    return seconds < 0 ? 0 : seconds;
+  }
+
+  AuthState copyWith({
+    AppUser? user,
+    bool clearUser = false,
+    bool? busy,
+    String? error,
+    bool clearError = false,
+    int? failedAttempts,
+    DateTime? lockedUntil,
+    bool clearLock = false,
+  }) {
+    return AuthState(
+      user: clearUser ? null : (user ?? this.user),
+      busy: busy ?? this.busy,
+      error: clearError ? null : (error ?? this.error),
+      failedAttempts: failedAttempts ?? this.failedAttempts,
+      lockedUntil: clearLock ? null : (lockedUntil ?? this.lockedUntil),
+    );
+  }
+}
+
+class AuthNotifier extends StateNotifier<AuthState> {
+  AuthNotifier(this._codes, this._syncAuth) : super(const AuthState());
+
+  final SecureCodeService _codes;
+  final SyncAuthService _syncAuth;
+
+  Future<void> login(String code) async {
+    if (state.busy) return;
+
+    final DateTime now = DateTime.now();
+    if (state.isLocked(now)) {
+      state = state.copyWith(
+        error:
+            'Trop d\'essais. Réessayez dans ${state.remainingSeconds(now) + 1} s.',
+      );
+      return;
+    }
+
+    final String value = code.trim();
+    if (value.isEmpty) {
+      state = state.copyWith(error: 'Saisissez votre code d\'accès.');
+      return;
+    }
+
+    state = state.copyWith(
+      busy: true,
+      clearError: true,
+      clearLock: state.lockedUntil != null,
+    );
+
+    try {
+      await _codes.ensureDefaults();
+
+      if (SyncConfig.enabled) {
+        final SyncLoginOutcome outcome = await _syncAuth.login(value);
+
+        if (outcome.success) {
+          final UserRole role = UserRole.values.firstWhere(
+            (UserRole candidate) => candidate.name == outcome.role,
+            orElse: () => UserRole.owner,
+          );
+          _authenticate(role);
+          return;
+        }
+
+        if (!outcome.offline) {
+          _registerFailure(outcome.error ?? 'Code incorrect.');
+          return;
+        }
+
+        if (!(await _syncAuth.codesSynced)) {
+          if (!mounted) return;
+          state = state.copyWith(
+            busy: false,
+            error: 'Première connexion sur cet appareil : connectez-vous à '
+                'internet pour récupérer vos codes, puis réessayez.',
+          );
+          return;
+        }
+      }
+
+      final UserRole? role = await _codes.identify(value);
+      if (!mounted) return;
+
+      if (role == null) {
+        _registerFailure('Code incorrect.');
+        return;
+      }
+
+      _authenticate(role);
+    } catch (_) {
+      if (!mounted) return;
+      state = state.copyWith(
+        busy: false,
+        error: 'Connexion impossible. Vérifiez le stockage sécurisé.',
+      );
+    }
+  }
+
+  void _authenticate(UserRole role) {
+    SyncSession.role = role.name;
+    state = AuthState(user: AppUser(role: role));
+    SyncEvents.notifyMutation();
+  }
+
+  void _registerFailure(String message) {
+    final int attempts = state.failedAttempts + 1;
+
+    if (attempts >= AppConstants.maxLoginAttempts) {
+      final DateTime until =
+          DateTime.now().add(AppConstants.lockoutDuration);
+      state = state.copyWith(
+        busy: false,
+        failedAttempts: 0,
+        lockedUntil: until,
+        error: 'Trop d\'essais. Réessayez dans '
+            '${AppConstants.lockoutDuration.inSeconds} secondes.',
+      );
+      return;
+    }
+
+    final int left = AppConstants.maxLoginAttempts - attempts;
+    state = state.copyWith(
+      busy: false,
+      failedAttempts: attempts,
+      error: '$message '
+          '${left > 1 ? '$left essais restants' : '1 essai restant'}.',
+    );
+  }
+
+  void logout() {
+    unawaited(_syncAuth.logout());
+    SyncSession.role = UserRole.owner.name;
+    state = const AuthState();
+  }
+
+  void clearError() {
+    if (state.error != null) state = state.copyWith(clearError: true);
+  }
+}
+
+final StateNotifierProvider<AuthNotifier, AuthState> authProvider =
+    StateNotifierProvider<AuthNotifier, AuthState>(
+  (Ref ref) => AuthNotifier(
+    ref.watch(secureCodeServiceProvider),
+    ref.watch(syncAuthServiceProvider),
+  ),
+);
+
+final AutoDisposeFutureProvider<bool> usingDefaultCodesProvider =
+    FutureProvider.autoDispose<bool>(
+  (Ref ref) => ref.watch(secureCodeServiceProvider).usingDefaultCodes,
+);

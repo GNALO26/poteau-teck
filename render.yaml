@@ -1,0 +1,90 @@
+# Blueprint Render du monorepo Poteau Teck.
+# Le service Docker construit uniquement le dossier backend/.
+# Les secrets (sync: false) se saisissent dans le tableau de bord Render.
+
+databases:
+  - name: poteau-teck-db
+    plan: basic-256mb
+    databaseName: poteau_teck
+    user: poteau
+
+services:
+  - type: web
+    name: poteau-teck-api
+    runtime: docker
+    plan: starter
+    rootDir: backend
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /up
+    autoDeploy: false
+    preDeployCommand: php artisan migrate --force && php artisan db:seed --force
+    envVars:
+      - key: APP_NAME
+        value: "Poteau Teck API"
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        generateValue: true
+      - key: APP_URL
+        sync: false
+      - key: APP_TIMEZONE
+        value: UTC
+      - key: BUSINESS_TIMEZONE
+        value: Africa/Porto-Novo
+      - key: APP_LOCALE
+        value: fr
+      - key: APP_FALLBACK_LOCALE
+        value: fr
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: info
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: poteau-teck-db
+          property: connectionString
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: SESSION_DRIVER
+        value: database
+      - key: FILESYSTEM_DISK
+        value: local
+      - key: PDF_DISK
+        value: r2
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_REGION
+        value: auto
+      - key: SANCTUM_TOKEN_EXPIRATION
+        value: "129600"
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: CODE_MIN_LENGTH
+        value: "6"
+      - key: HASH_DRIVER
+        value: argon2id
+      - key: INITIAL_OWNER_CODE
+        sync: false
+      - key: INITIAL_EMPLOYEE_CODE
+        sync: false
+      - key: INITIAL_OWNER_NAME
+        value: Armel
+      - key: INITIAL_EMPLOYEE_NAME
+        value: Employé
+      - key: ALLOW_CODE_RESET
+        value: "false"
+      - key: MAIL_MAILER
+        value: log

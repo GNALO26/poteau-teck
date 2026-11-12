@@ -1,0 +1,28 @@
+# Outils natifs, SDK et données PostgreSQL locales (ne pas versionner)
+/tools/
+/data/
+/src/
+/pub-cache/
+/cahier de charge/_extrait*.txt
+
+# Backend
+/backend/.env
+/backend/vendor/
+/backend/.phpunit.result.cache
+/backend/database/database.sqlite
+
+# Flutter
+/poteau_teck/build/
+/poteau_teck/dist/
+/poteau_teck/.dart_tool/
+/poteau_teck/.flutter-plugins
+/poteau_teck/.flutter-plugins-dependencies
+
+# Secrets locaux (keystore Android, sauvegardes)
+/secrets/
+/poteau_teck/android/key.properties
+/poteau_teck/android/*.jks
+/poteau_teck/android/*.keystore
+
+# Éditeurs
+/.vscode/
