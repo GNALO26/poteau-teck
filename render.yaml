@@ -11,6 +11,7 @@ services:
     name: poteau-teck-api
     runtime: docker
     plan: starter
+    region: frankfurt
     rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
