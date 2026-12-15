@@ -13,15 +13,12 @@ services:
       BUSINESS_TIMEZONE: Africa/Porto-Novo
       APP_LOCALE: fr
       APP_FALLBACK_LOCALE: fr
-      DB_CONNECTION: pgsql
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_DATABASE: poteau_teck
-      DB_USERNAME: postgres
-      DB_PASSWORD: postgres
-      CACHE_STORE: database
-      QUEUE_CONNECTION: database
-      SESSION_DRIVER: database
+      DB_CONNECTION: mongodb
+      MONGODB_DSN: "mongodb://mongo:27017/?replicaSet=rs0"
+      MONGODB_DATABASE: poteau_teck
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: file
       FILESYSTEM_DISK: local
       PDF_DISK: local
       CORS_ALLOWED_ORIGINS: "*"
@@ -31,26 +28,44 @@ services:
       INITIAL_EMPLOYEE_CODE: "5678"
       ALLOW_CODE_RESET: "true"
       LOG_CHANNEL: stderr
-      RUN_MIGRATIONS: "true"
+      RUN_SETUP: "true"
     depends_on:
-      db:
+      mongo:
         condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
 
-  db:
-    image: postgres:18-alpine
-    environment:
-      POSTGRES_DB: poteau_teck
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+  mongo:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     ports:
-      - "5433:5432"
+      - "27018:27017"
     volumes:
-      - poteau_pg:/var/lib/postgresql/data
+      - poteau_mongo:/data/db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d poteau_teck"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
       timeout: 5s
       retries: 20
 
+  mongo-init:
+    image: mongo:8.0
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        mongosh --host mongo:27017 --quiet --eval "
+        try { rs.status(); } catch (e) {
+          rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongo:27017'}]});
+        }
+        for (let i = 0; i < 40; i++) {
+          if (db.hello().isWritablePrimary) { quit(0); }
+          sleep(500);
+        }
+        quit(1);"
+
 volumes:
-  poteau_pg:
+  poteau_mongo:

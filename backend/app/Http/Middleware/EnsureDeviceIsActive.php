@@ -3,16 +3,22 @@
 namespace App\Http\Middleware;
 
 use App\Models\Device;
+use App\Models\PersonalAccessToken;
 use Closure;
 use Illuminate\Http\Request;
-use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureDeviceIsActive
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $token = $request->user()?->currentAccessToken();
+        $user = $request->user();
+
+        if ($user === null || ! $user->is_active) {
+            abort(401, 'Compte désactivé. Reconnectez-vous.');
+        }
+
+        $token = $user->currentAccessToken();
 
         if (! $token instanceof PersonalAccessToken || $token->device_id === null) {
             abort(401, 'Appareil non reconnu.');

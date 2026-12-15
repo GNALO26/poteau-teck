@@ -59,6 +59,34 @@ abstract class SyncApi {
     required String deviceId,
   });
 
+  Future<Map<String, dynamic>> listUsers({
+    required String token,
+    required String deviceId,
+  });
+
+  Future<Map<String, dynamic>> createUser({
+    required String token,
+    required String deviceId,
+    required String name,
+    required String code,
+  });
+
+  Future<Map<String, dynamic>> updateUser({
+    required String token,
+    required String deviceId,
+    required String userId,
+    String? name,
+    bool? isActive,
+  });
+
+  Future<Map<String, dynamic>> updateUserCode({
+    required String token,
+    required String deviceId,
+    required String userId,
+    required String currentCode,
+    required String newCode,
+  });
+
   Future<Map<String, dynamic>> uploadPdf({
     required String token,
     required String deviceId,
@@ -249,6 +277,78 @@ class HttpSyncApi implements SyncApi {
     await _request(
       () => _dio.post<Map<String, dynamic>>(
         '/auth/logout',
+        options: Options(headers: _headers(token, deviceId)),
+      ),
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> listUsers({
+    required String token,
+    required String deviceId,
+  }) {
+    return _request(
+      () => _dio.get<Map<String, dynamic>>(
+        '/users',
+        options: Options(headers: _headers(token, deviceId)),
+      ),
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> createUser({
+    required String token,
+    required String deviceId,
+    required String name,
+    required String code,
+  }) {
+    return _request(
+      () => _dio.post<Map<String, dynamic>>(
+        '/users',
+        data: <String, dynamic>{
+          'name': name,
+          'code': code,
+        },
+        options: Options(headers: _headers(token, deviceId)),
+      ),
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> updateUser({
+    required String token,
+    required String deviceId,
+    required String userId,
+    String? name,
+    bool? isActive,
+  }) {
+    return _request(
+      () => _dio.patch<Map<String, dynamic>>(
+        '/users/$userId',
+        data: <String, dynamic>{
+          if (name != null) 'name': name,
+          if (isActive != null) 'is_active': isActive,
+        },
+        options: Options(headers: _headers(token, deviceId)),
+      ),
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> updateUserCode({
+    required String token,
+    required String deviceId,
+    required String userId,
+    required String currentCode,
+    required String newCode,
+  }) {
+    return _request(
+      () => _dio.put<Map<String, dynamic>>(
+        '/users/$userId/code',
+        data: <String, dynamic>{
+          'current_code': currentCode,
+          'new_code': newCode,
+        },
         options: Options(headers: _headers(token, deviceId)),
       ),
     );

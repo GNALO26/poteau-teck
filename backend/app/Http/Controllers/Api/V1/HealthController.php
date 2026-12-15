@@ -15,7 +15,7 @@ class HealthController
         $cache = false;
 
         try {
-            DB::select('select 1');
+            DB::connection()->getDatabase()->command(['ping' => 1]);
             $database = true;
         } catch (Throwable) {
             $database = false;

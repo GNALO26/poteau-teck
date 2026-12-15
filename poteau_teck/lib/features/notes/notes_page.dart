@@ -36,11 +36,12 @@ class _NotesPageState extends ConsumerState<NotesPage> {
 
   String _authorName() {
     final CompanySettings settings = ref.read(settingsProvider);
-    final UserRole role =
-        ref.read(authProvider).user?.role ?? UserRole.employee;
-    return role.isOwner
-        ? settings.ownerDisplayName
-        : settings.employeeDisplayName;
+    final AuthState auth = ref.read(authProvider);
+    final UserRole role = auth.user?.role ?? UserRole.employee;
+    return auth.user?.resolveDisplayName(settings) ??
+        (role.isOwner
+            ? settings.ownerDisplayName
+            : settings.employeeDisplayName);
   }
 
   Future<void> _add() async {

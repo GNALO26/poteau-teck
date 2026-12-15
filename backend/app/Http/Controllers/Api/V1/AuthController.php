@@ -6,21 +6,20 @@ use App\Http\Requests\Api\V1\LoginRequest;
 use App\Http\Requests\Api\V1\ResetCodesRequest;
 use App\Http\Requests\Api\V1\UpdateCodesRequest;
 use App\Models\Device;
+use App\Models\PersonalAccessToken;
 use App\Models\User;
 use App\Services\Auth\AuthService;
 use App\Services\Sync\RevisionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController
 {
     public function __construct(
         private readonly AuthService $auth,
         private readonly RevisionService $revisions,
-    ) {
-    }
+    ) {}
 
     public function login(LoginRequest $request): JsonResponse
     {
@@ -80,7 +79,8 @@ class AuthController
         $payload = $this->auth->changeCode(
             $request->user(),
             (string) $request->validated('current_code'),
-            (string) $request->validated('target_role'),
+            $request->validated('target_role'),
+            $request->validated('target_user_id'),
             (string) $request->validated('new_code'),
         );
 
@@ -92,7 +92,8 @@ class AuthController
         $payload = $this->auth->resetCode(
             $request->user(),
             (string) $request->validated('current_code'),
-            (string) $request->validated('target_role'),
+            $request->validated('target_role'),
+            $request->validated('target_user_id'),
         );
 
         return response()->json($payload);

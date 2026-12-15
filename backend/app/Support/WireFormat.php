@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Enums\DocumentType;
 use App\Models\AuditEntry;
 use App\Models\Client;
 use App\Models\CompanySettings;
@@ -266,8 +265,10 @@ final class WireFormat
     public static function userCodes(User $user): array
     {
         return [
+            'id' => $user->id,
             'role' => $user->role->value,
             'name' => $user->name,
+            'is_active' => (bool) $user->is_active,
             'code_version' => (int) $user->code_version,
             'offline_salt' => $user->offline_salt,
             'offline_hash' => $user->offline_hash,
@@ -276,6 +277,23 @@ final class WireFormat
             'server_revision' => $user->server_revision !== null
                 ? (int) $user->server_revision
                 : null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function userSummary(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'role' => $user->role->value,
+            'is_active' => (bool) $user->is_active,
+            'must_change_code' => (bool) $user->must_change_code,
+            'code_version' => (int) $user->code_version,
+            'last_login_at' => DateCodec::timestamp($user->last_login_at),
+            'created_at' => DateCodec::timestamp($user->created_at),
         ];
     }
 

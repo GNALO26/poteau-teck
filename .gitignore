@@ -1,9 +1,13 @@
-# Outils natifs, SDK et données PostgreSQL locales (ne pas versionner)
+# Outils natifs, SDK et données locales MongoDB (ne pas versionner)
 /tools/
 /data/
 /src/
 /pub-cache/
 /cahier de charge/_extrait*.txt
+
+# Journaux de crash JVM/outils locaux
+hs_err_pid*.log
+replay_pid*.log
 
 # Backend
 /backend/.env

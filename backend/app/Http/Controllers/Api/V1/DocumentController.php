@@ -17,9 +17,7 @@ use Illuminate\Support\Facades\Gate;
 
 class DocumentController
 {
-    public function __construct(private readonly RevisionService $revisions)
-    {
-    }
+    public function __construct(private readonly RevisionService $revisions) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -51,11 +49,19 @@ class DocumentController
         }
 
         if ($request->filled('from')) {
-            $query->whereDate('departure_date', '>=', $request->input('from'));
+            $query->where(
+                'departure_date',
+                '>=',
+                DateCodec::parseDate((string) $request->input('from'))->startOfDay(),
+            );
         }
 
         if ($request->filled('to')) {
-            $query->whereDate('departure_date', '<=', $request->input('to'));
+            $query->where(
+                'departure_date',
+                '<=',
+                DateCodec::parseDate((string) $request->input('to'))->endOfDay(),
+            );
         }
 
         $search = trim((string) $request->input('search', ''));

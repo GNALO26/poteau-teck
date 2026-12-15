@@ -23,13 +23,9 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="pgsql"/>
-        <env name="DB_HOST" value="127.0.0.1"/>
-        <env name="DB_PORT" value="5433"/>
-        <env name="DB_DATABASE" value="poteau_teck_test"/>
-        <env name="DB_USERNAME" value="postgres"/>
-        <env name="DB_PASSWORD" value=""/>
-        <env name="DB_URL" value=""/>
+        <env name="DB_CONNECTION" value="mongodb"/>
+        <env name="MONGODB_DATABASE" value="poteau_teck_test"/>
+        <env name="MONGODB_DSN" value="mongodb://127.0.0.1:27018/?replicaSet=rs0"/>
         <env name="HASH_DRIVER" value="argon2id"/>
         <env name="ARGON_MEMORY" value="8192"/>
         <env name="ARGON_TIME" value="2"/>

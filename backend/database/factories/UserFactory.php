@@ -36,10 +36,12 @@ class UserFactory extends Factory
     public function withCode(string $code): static
     {
         return $this->state(function (array $attributes) use ($code): array {
+            $credentials = CodeHasher::credentials($code);
+
             return [
-                'code_hash' => CodeHasher::credentials($code)['code_hash'],
-                'offline_salt' => CodeHasher::credentials($code)['offline_salt'],
-                'offline_hash' => CodeHasher::credentials($code)['offline_hash'],
+                'code_hash' => $credentials['code_hash'],
+                'offline_salt' => $credentials['offline_salt'],
+                'offline_hash' => $credentials['offline_hash'],
             ];
         });
     }

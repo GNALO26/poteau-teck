@@ -32,7 +32,6 @@ final class NumberRangeService
 
             $sequence = NumberSequence::query()
                 ->whereKey($type->value)
-                ->lockForUpdate()
                 ->first();
 
             $maxDocumentNumber = (int) (Document::query()
@@ -50,7 +49,9 @@ final class NumberRangeService
             $start = max((int) $sequence->last_allocated, $maxDocumentNumber) + 1;
             $end = $start + $size - 1;
 
-            $sequence->forceFill(['last_allocated' => $end])->save();
+            NumberSequence::query()
+                ->whereKey($type->value)
+                ->update(['last_allocated' => $end, 'updated_at' => now()]);
 
             return NumberRange::query()->create([
                 'id' => (string) Str::uuid(),
@@ -63,7 +64,7 @@ final class NumberRangeService
                 'status' => 'active',
                 'allocated_at' => now(),
             ]);
-        });
+        }, 5);
     }
 
     /**

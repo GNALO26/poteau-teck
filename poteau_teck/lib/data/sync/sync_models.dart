@@ -222,7 +222,10 @@ class SyncCodePolicy {
 
 class OfflineCode {
   const OfflineCode({
+    this.id = '',
     required this.role,
+    this.name = '',
+    this.isActive = true,
     required this.salt,
     required this.hash,
     this.codeVersion = 1,
@@ -230,16 +233,37 @@ class OfflineCode {
     this.updatedAt,
   });
 
+  final String id;
   final String role;
+  final String name;
+  final bool isActive;
   final String salt;
   final String hash;
   final int codeVersion;
   final bool mustChange;
   final String? updatedAt;
 
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'id': id,
+        'role': role,
+        'name': name,
+        'is_active': isActive,
+        'offline_salt': salt,
+        'offline_hash': hash,
+        'code_version': codeVersion,
+        'must_change_code': mustChange,
+        'updated_at': updatedAt,
+      };
+
   factory OfflineCode.fromMap(Map<dynamic, dynamic> map) {
+    final String role = map['role'] as String? ?? 'employee';
     return OfflineCode(
-      role: map['role'] as String,
+      id: (map['id'] as String?)?.trim().isNotEmpty == true
+          ? map['id'] as String
+          : role,
+      role: role,
+      name: map['name'] as String? ?? '',
+      isActive: map['is_active'] != false,
       salt: map['offline_salt'] as String? ?? '',
       hash: map['offline_hash'] as String? ?? '',
       codeVersion: (map['code_version'] as num?)?.toInt() ?? 1,

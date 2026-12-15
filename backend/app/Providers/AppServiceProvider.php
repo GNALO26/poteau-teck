@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\Document;
 use App\Models\Material;
 use App\Models\Note;
+use App\Models\PersonalAccessToken;
 use App\Models\User;
 use App\Policies\ClientPolicy;
 use App\Policies\DocumentPolicy;
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -26,6 +28,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+
         RateLimiter::for('api', function (Request $request): Limit {
             return Limit::perMinute(120)->by(
                 $request->user()?->id ?? $request->ip()

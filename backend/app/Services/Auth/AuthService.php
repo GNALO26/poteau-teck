@@ -10,18 +10,16 @@ use App\Models\Device;
 use App\Models\Document;
 use App\Models\Material;
 use App\Models\NumberRange;
+use App\Models\PersonalAccessToken;
 use App\Models\User;
 use App\Services\Sync\RevisionService;
 use App\Support\CodeHasher;
 use App\Support\WireFormat;
 use Illuminate\Validation\ValidationException;
-use Laravel\Sanctum\PersonalAccessToken;
 
 final class AuthService
 {
-    public function __construct(private readonly RevisionService $revisions)
-    {
-    }
+    public function __construct(private readonly RevisionService $revisions) {}
 
     /**
      * @param  array{id: string, name?: ?string, platform?: ?string, app_version?: ?string}  $deviceData
@@ -107,47 +105,42 @@ final class AuthService
     public function changeCode(
         User $actor,
         string $currentCode,
-        string $targetRole,
+        ?string $targetRole,
+        ?string $targetUserId,
         string $newCode,
     ): array {
         $this->assertOwner($actor);
         $this->assertCurrentCode($actor, $currentCode);
+        $target = $this->resolveTarget($targetRole, $targetUserId);
 
-        $target = User::query()
-            ->where('role', $targetRole)
-            ->where('is_active', true)
-            ->firstOrFail();
-
-        $this->assertCodeIsAvailable($newCode, $target);
-        $this->assertCodeFormat($newCode);
-
-        $credentials = CodeHasher::credentials($newCode);
-
-        $target->forceFill([
-            'code_hash' => $credentials['code_hash'],
-            'offline_salt' => $credentials['offline_salt'],
-            'offline_hash' => $credentials['offline_hash'],
-            'code_version' => (int) $target->code_version + 1,
-            'must_change_code' => false,
-        ])->save();
-
-        $revision = $this->revisions->next(
-            'user_codes',
-            $target->id,
-            null,
-            RevisionChangeKind::Upsert,
-        );
-
-        $target->forceFill(['server_revision' => $revision])->save();
-
-        return $this->credentialsPayload();
+        return $this->changeTargetCode($actor, $target, $newCode);
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function resetCode(User $actor, string $currentCode, string $targetRole): array
-    {
+    public function changeEmployeeCode(
+        User $actor,
+        User $target,
+        string $currentCode,
+        string $newCode,
+    ): array {
+        $this->assertOwner($actor);
+        $this->assertCurrentCode($actor, $currentCode);
+        $this->assertEmployee($target);
+
+        return $this->changeTargetCode($actor, $target, $newCode);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function resetCode(
+        User $actor,
+        string $currentCode,
+        ?string $targetRole,
+        ?string $targetUserId,
+    ): array {
         $this->assertOwner($actor);
         $this->assertCurrentCode($actor, $currentCode);
 
@@ -155,69 +148,107 @@ final class AuthService
             abort(403, 'La réinitialisation des codes est désactivée.');
         }
 
-        if ($targetRole === 'all') {
-            $ownerCode = (string) config('poteau.default_owner_code');
-            $employeeCode = (string) config('poteau.default_employee_code');
-
-            if ($ownerCode === $employeeCode) {
-                throw ValidationException::withMessages([
-                    'target_role' => 'Les codes par défaut doivent être différents.',
-                ]);
-            }
-
-            $targets = User::query()
-                ->whereIn('role', [UserRole::Owner->value, UserRole::Employee->value])
-                ->where('is_active', true)
-                ->get();
-
-            foreach ($targets as $target) {
-                $code = $target->role === UserRole::Owner
-                    ? $ownerCode
-                    : $employeeCode;
-
-                $credentials = CodeHasher::credentials($code);
-
-                $target->forceFill([
-                    'code_hash' => $credentials['code_hash'],
-                    'offline_salt' => $credentials['offline_salt'],
-                    'offline_hash' => $credentials['offline_hash'],
-                    'code_version' => (int) $target->code_version + 1,
-                    'must_change_code' => true,
-                ])->save();
-
-                $revision = $this->revisions->next(
-                    'user_codes',
-                    $target->id,
-                    null,
-                    RevisionChangeKind::Upsert,
-                );
-
-                $target->forceFill(['server_revision' => $revision])->save();
-            }
-
-            return $this->credentialsPayload();
+        if ($targetRole === 'all' && ($targetUserId === null || $targetUserId === '')) {
+            return $this->resetAllCodes($actor);
         }
 
-        $target = User::query()
-            ->where('role', $targetRole)
-            ->where('is_active', true)
-            ->firstOrFail();
-
-        $defaultCode = $targetRole === UserRole::Owner->value
+        $target = $this->resolveTarget($targetRole, $targetUserId);
+        $defaultCode = $target->role === UserRole::Owner
             ? (string) config('poteau.default_owner_code')
             : (string) config('poteau.default_employee_code');
 
         $this->assertCodeIsAvailable($defaultCode, $target);
 
-        $credentials = CodeHasher::credentials($defaultCode);
+        $this->applyCode($target, $defaultCode, true);
+        $this->revokeTokensFor($target, $actor);
 
-        $target->forceFill([
+        return $this->credentialsPayload();
+    }
+
+    public function createEmployee(User $actor, string $name, string $code): User
+    {
+        $this->assertOwner($actor);
+
+        $name = trim($name);
+
+        if ($name === '') {
+            throw ValidationException::withMessages([
+                'name' => 'Le nom de l\'employé est obligatoire.',
+            ]);
+        }
+
+        $this->assertCodeFormat($code, 'code');
+        $this->assertCodeIsAvailable($code, null, 'code');
+
+        $credentials = CodeHasher::credentials($code);
+
+        $user = User::query()->create([
+            'name' => $name,
+            'role' => UserRole::Employee,
             'code_hash' => $credentials['code_hash'],
             'offline_salt' => $credentials['offline_salt'],
             'offline_hash' => $credentials['offline_hash'],
-            'code_version' => (int) $target->code_version + 1,
-            'must_change_code' => true,
-        ])->save();
+            'code_version' => 1,
+            'must_change_code' => false,
+            'is_active' => true,
+        ]);
+
+        $revision = $this->revisions->next(
+            'user_codes',
+            $user->id,
+            null,
+            RevisionChangeKind::Upsert,
+        );
+
+        $user->forceFill(['server_revision' => $revision])->save();
+
+        return $user->refresh();
+    }
+
+    /**
+     * @param  array{name?: ?string, is_active?: ?bool}  $attributes
+     */
+    public function updateEmployee(User $actor, User $target, array $attributes): User
+    {
+        $this->assertOwner($actor);
+        $this->assertEmployee($target);
+
+        $changes = [];
+
+        if (array_key_exists('name', $attributes) && $attributes['name'] !== null) {
+            $name = trim((string) $attributes['name']);
+
+            if ($name === '') {
+                throw ValidationException::withMessages([
+                    'name' => 'Le nom de l\'employé est obligatoire.',
+                ]);
+            }
+
+            if ($name !== $target->name) {
+                $changes['name'] = $name;
+            }
+        }
+
+        $deactivated = false;
+
+        if (array_key_exists('is_active', $attributes) && $attributes['is_active'] !== null) {
+            $isActive = (bool) $attributes['is_active'];
+
+            if ($isActive !== (bool) $target->is_active) {
+                $changes['is_active'] = $isActive;
+                $deactivated = ! $isActive;
+            }
+        }
+
+        if ($changes === []) {
+            return $target;
+        }
+
+        $target->forceFill($changes)->save();
+
+        if ($deactivated) {
+            $this->revokeTokensFor($target, $actor);
+        }
 
         $revision = $this->revisions->next(
             'user_codes',
@@ -228,7 +259,7 @@ final class AuthService
 
         $target->forceFill(['server_revision' => $revision])->save();
 
-        return $this->credentialsPayload();
+        return $target->refresh();
     }
 
     /**
@@ -281,10 +312,146 @@ final class AuthService
             && $settings->client_updated_at === null;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    private function changeTargetCode(User $actor, User $target, string $newCode): array
+    {
+        $this->assertCodeFormat($newCode);
+        $this->assertCodeIsAvailable($newCode, $target);
+
+        $this->applyCode($target, $newCode, false);
+        $this->revokeTokensFor($target, $actor);
+
+        return $this->credentialsPayload();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function resetAllCodes(User $actor): array
+    {
+        $ownerCode = (string) config('poteau.default_owner_code');
+        $employeeCode = (string) config('poteau.default_employee_code');
+
+        if ($ownerCode === $employeeCode) {
+            throw ValidationException::withMessages([
+                'target_role' => 'Les codes par défaut doivent être différents.',
+            ]);
+        }
+
+        $employees = User::query()
+            ->where('role', UserRole::Employee->value)
+            ->where('is_active', true)
+            ->get();
+
+        if ($employees->count() > 1) {
+            throw ValidationException::withMessages([
+                'target_role' => 'Chaque employé possède un code personnel : réinitialisez chaque employé individuellement.',
+            ]);
+        }
+
+        $targets = User::query()
+            ->where('is_active', true)
+            ->whereIn('role', [UserRole::Owner->value, UserRole::Employee->value])
+            ->get();
+
+        foreach ($targets as $target) {
+            $code = $target->role === UserRole::Owner ? $ownerCode : $employeeCode;
+
+            $this->applyCode($target, $code, true);
+            $this->revokeTokensFor($target, $actor);
+        }
+
+        return $this->credentialsPayload();
+    }
+
+    private function applyCode(User $target, string $code, bool $mustChange): void
+    {
+        $credentials = CodeHasher::credentials($code);
+
+        $target->forceFill([
+            'code_hash' => $credentials['code_hash'],
+            'offline_salt' => $credentials['offline_salt'],
+            'offline_hash' => $credentials['offline_hash'],
+            'code_version' => (int) $target->code_version + 1,
+            'must_change_code' => $mustChange,
+        ])->save();
+
+        $revision = $this->revisions->next(
+            'user_codes',
+            $target->id,
+            null,
+            RevisionChangeKind::Upsert,
+        );
+
+        $target->forceFill(['server_revision' => $revision])->save();
+    }
+
+    private function resolveTarget(?string $targetRole, ?string $targetUserId): User
+    {
+        if ($targetUserId !== null && $targetUserId !== '') {
+            $target = User::query()
+                ->where('is_active', true)
+                ->find($targetUserId);
+
+            if ($target === null) {
+                throw ValidationException::withMessages([
+                    'target_user_id' => 'Utilisateur introuvable ou désactivé.',
+                ]);
+            }
+
+            return $target;
+        }
+
+        if ($targetRole === UserRole::Owner->value || $targetRole === UserRole::Employee->value) {
+            $targets = User::query()
+                ->where('role', $targetRole)
+                ->where('is_active', true)
+                ->get();
+
+            if ($targets->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'target_role' => 'Aucun utilisateur actif pour ce rôle.',
+                ]);
+            }
+
+            if ($targets->count() > 1) {
+                throw ValidationException::withMessages([
+                    'target_user_id' => 'Plusieurs employés existent : précisez l\'employé concerné.',
+                ]);
+            }
+
+            return $targets->first();
+        }
+
+        throw ValidationException::withMessages([
+            'target_user_id' => 'Utilisateur cible manquant.',
+        ]);
+    }
+
+    private function revokeTokensFor(User $target, User $actor): void
+    {
+        if ($actor->is($target)) {
+            return;
+        }
+
+        $target->tokens()->delete();
+    }
+
     private function assertOwner(User $user): void
     {
         if (! $user->isOwner()) {
             abort(403, 'Action réservée au propriétaire.');
+        }
+    }
+
+    private function assertEmployee(User $target): void
+    {
+        if (! $target->isEmployee()) {
+            throw ValidationException::withMessages([
+                'user' => 'Seuls les comptes employés peuvent être gérés ici.',
+            ]);
         }
     }
 
@@ -297,30 +464,32 @@ final class AuthService
         }
     }
 
-    private function assertCodeIsAvailable(string $code, User $target): void
-    {
+    private function assertCodeIsAvailable(
+        string $code,
+        ?User $target,
+        string $field = 'new_code',
+    ): void {
         $others = User::query()
-            ->where('is_active', true)
-            ->where('id', '!=', $target->id)
+            ->when($target !== null, fn ($query) => $query->where('id', '!=', $target->id))
             ->get();
 
         foreach ($others as $other) {
             if (CodeHasher::verifyOnline($code, $other->code_hash)) {
                 throw ValidationException::withMessages([
-                    'new_code' => 'Ce code est déjà utilisé par un autre rôle.',
+                    $field => 'Ce code est déjà utilisé par un autre utilisateur.',
                 ]);
             }
         }
     }
 
-    private function assertCodeFormat(string $code): void
+    private function assertCodeFormat(string $code, string $field = 'new_code'): void
     {
         $min = (int) config('poteau.code_min_length');
         $max = (int) config('poteau.code_max_length');
 
         if (! preg_match('/^\d{'.$min.','.$max.'}$/', $code)) {
             throw ValidationException::withMessages([
-                'new_code' => 'Le code doit contenir entre '.$min.' et '.$max.' chiffres.',
+                $field => 'Le code doit contenir entre '.$min.' et '.$max.' chiffres.',
             ]);
         }
     }

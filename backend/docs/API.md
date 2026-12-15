@@ -59,18 +59,45 @@ curl -X PUT http://127.0.0.1:8000/api/v1/auth/codes \
   -H "Authorization: Bearer $TOKEN" \
   -H "X-Device-Id: $DEVICE_ID" \
   -H 'Content-Type: application/json' \
-  -d '{"current_code":"1234","target_role":"employee","new_code":"123456"}'
+  -d '{"current_code":"123456","target_role":"owner","new_code":"654321"}'
 ```
 
-Réinitialisation des deux codes (propriétaire) :
+`target_user_id` peut remplacer `target_role` pour cibler un compte précis.
+Réinitialisation d'un code aux valeurs `INITIAL_*` :
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/auth/codes/reset \
   -H "Authorization: Bearer $TOKEN" \
   -H "X-Device-Id: $DEVICE_ID" \
   -H 'Content-Type: application/json' \
-  -d '{"current_code":"123456","target_role":"all"}'
+  -d '{"current_code":"654321","target_role":"owner"}'
 ```
+
+## Comptes nominatifs (propriétaire)
+
+| Méthode | Route | Rôle | Description |
+| --- | --- | --- | --- |
+| GET | `/users` | propriétaire | lister les comptes (sans hachage) |
+| POST | `/users` | propriétaire | créer un employé nominatif (`name`, `code`) |
+| PATCH | `/users/{id}` | propriétaire | renommer (`name`), désactiver/réactiver (`is_active`) |
+| PUT | `/users/{id}/code` | propriétaire | changer le code personnel d'un employé (`current_code`, `new_code`) |
+
+Créer un employé :
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/users \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "X-Device-Id: $DEVICE_ID" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Awa Dossou","code":"246810"}'
+```
+
+La réponse contient `user` (sans secrets), `offline_codes` et `code_policy`
+pour mettre à jour l'appareil. Chaque employé se connecte ensuite avec son
+propre code ; les documents, paiements, retours, notes et audits portent son
+nom. Désactiver un employé révoque ses tokens et le retire des empreintes
+hors ligne ; seul le propriétaire peut gérer les comptes et le compte
+propriétaire n'est pas modifiable par ces routes.
 
 ## Synchronisation
 

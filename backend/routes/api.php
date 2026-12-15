@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\NumberRangeController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\StockController;
 use App\Http\Controllers\Api\V1\SyncController;
+use App\Http\Controllers\Api\V1\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -30,6 +31,11 @@ Route::prefix('v1')->group(function (): void {
 
         Route::get('auth/devices', [AuthController::class, 'devices']);
         Route::delete('auth/devices/{device}', [AuthController::class, 'destroyDevice']);
+
+        Route::get('users', [UserController::class, 'index']);
+        Route::post('users', [UserController::class, 'store']);
+        Route::patch('users/{user}', [UserController::class, 'update']);
+        Route::put('users/{user}/code', [UserController::class, 'updateCode']);
 
         Route::post('sync/push', [SyncController::class, 'push'])
             ->middleware('throttle:sync');

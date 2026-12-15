@@ -47,9 +47,14 @@ Réponse :
              "app_version": "1.0.0"},
   "settings": { "...": "..." },
   "offline_codes": [
-    {"role": "owner", "name": "Armel", "code_version": 2,
+    {"id": "00000000-0000-0000-0000-000000000101", "role": "owner",
+     "name": "Armel", "is_active": true, "code_version": 2,
      "offline_salt": "...", "offline_hash": "...",
-     "must_change_code": false, "updated_at": "...", "server_revision": 7}
+     "must_change_code": false, "updated_at": "...", "server_revision": 7},
+    {"id": "00000000-0000-0000-0000-000000000102", "role": "employee",
+     "name": "Awa Dossou", "is_active": true, "code_version": 1,
+     "offline_salt": "...", "offline_hash": "...",
+     "must_change_code": false, "updated_at": "...", "server_revision": 9}
   ],
   "code_policy": {"min_length": 6, "max_length": 8,
                   "must_change_code": false},
@@ -299,19 +304,42 @@ POST /api/v1/number-ranges/allocate
   document avec un message clair ; l'utilisateur se reconnecte pour obtenir
   une plage.
 
-## Codes d'accès
+## Comptes nominatifs et codes d'accès
 
-- `PUT /auth/codes` : propriétaire, `current_code`, `target_role`
-  (`owner`/`employee`), `new_code`.
-- `POST /auth/codes/reset` : propriétaire, `current_code`, `target_role`
-  (`owner`, `employee` ou `all`), réinitialise aux codes de
-  `INITIAL_OWNER_CODE` / `INITIAL_EMPLOYEE_CODE`.
-- En mode synchronisé, ces opérations se font **en ligne** : les empreintes
-  hors ligne sont ensuite distribuées par le pull (`user_codes`) afin que tous
-  les appareils vérifient le même code sans internet.
-- La politique de code (`code_policy`) est renvoyée au login. En production,
-  `CODE_MIN_LENGTH=6` ; les codes par défaut sont marqués
-  `must_change_code`.
+Chaque employé possède un compte nominatif (`name`, `role=employee`) et un
+code personnel unique. Le propriétaire gère les comptes en ligne :
+
+- `GET /users` : liste des comptes (sans aucun hachage).
+- `POST /users` : crée un employé (`name`, `code` 6–8 chiffres unique).
+- `PATCH /users/{id}` : renomme (`name`) ou active/désactive (`is_active`).
+  La désactivation révoque les tokens du compte et le retire des
+  `offline_codes` ; ses documents/audits restent conservés.
+- `PUT /users/{id}/code` : change le code personnel d'un employé
+  (`current_code` du propriétaire, `new_code`). Les tokens de l'employé sont
+  révoqués pour forcer une reconnexion.
+
+Codes historiques (toujours acceptés pour le propriétaire) :
+
+- `PUT /auth/codes` : propriétaire, `current_code`, `new_code`, et soit
+  `target_role` (`owner`, ou `employee` s'il n'existe qu'un seul employé
+  actif), soit `target_user_id`.
+- `POST /auth/codes/reset` : propriétaire, `current_code`, et soit
+  `target_role` (`owner`, `employee`, ou `all` uniquement s'il existe au plus
+  un employé actif), soit `target_user_id`. Réinitialise aux codes de
+  `INITIAL_OWNER_CODE` / `INITIAL_EMPLOYEE_CODE` avec
+  `must_change_code=true`.
+
+Chaque création, renommage, désactivation ou changement de code crée une
+révision `user_codes`. Le pull renvoie l'état complet du compte
+(`id`, `role`, `name`, `is_active`, `code_version`, empreintes, etc.) : les
+appareils mettent à jour leur liste hors ligne (un compte inactif est retiré).
+En mode synchronisé, ces opérations se font **en ligne**. Hors ligne, la
+connexion compare le code saisi aux empreintes des comptes actifs de
+l'appareil et restaure l'identité (`id`, `nom`, `rôle`) correspondante.
+
+La politique de code (`code_policy`) est renvoyée au login. En production,
+`CODE_MIN_LENGTH=6` ; les codes par défaut sont marqués
+`must_change_code`.
 
 ## Limites
 

@@ -3,17 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Database\Seeders\RolePermissionSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Tests\Concerns\RefreshesMongoDatabase;
 use Tests\TestCase;
 
 class ReadApiTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshesMongoDatabase;
 
     private User $owner;
 
@@ -24,7 +23,6 @@ class ReadApiTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(RolePermissionSeeder::class);
         $this->owner = User::factory()->owner()->withCode('123456')->create();
         $this->loginAs($this->owner, '123456');
     }

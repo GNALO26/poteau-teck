@@ -217,8 +217,8 @@ class SyncRemoteApplier {
     final SyncCodePolicy policy = await _secure.codePolicy();
     final OfflineCode code = OfflineCode.fromMap(data);
 
-    await _secure.importOfflineCodes(
-      <OfflineCode>[code],
+    await _secure.upsertOfflineCode(
+      code,
       policy,
       updateCustomized: false,
     );

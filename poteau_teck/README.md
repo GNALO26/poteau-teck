@@ -6,7 +6,9 @@ paiements, retours, alertes, bilans et notes.
 
 Le frontend est complet et autonome : **aucun backend n'est nécessaire**.
 Les données restent sur l'appareil (Hive / IndexedDB) et chaque entité possède
-un UUID, prêt pour une synchronisation future.
+un UUID. Un backend Laravel 13 + MongoDB (dossier `backend/`) peut être activé
+au build pour la synchronisation multi-appareils et les comptes employés
+nominatifs.
 
 ---
 
@@ -106,16 +108,29 @@ Les cibles **Android et Web** fonctionnent sans eux.
 
 ---
 
-## 4. Codes d'accès
+## 4. Codes d'accès et comptes nominatifs
+
+**Mode local (sans serveur)** — deux codes génériques :
 
 | Rôle | Code par défaut |
 | --- | --- |
 | Propriétaire | `1234` |
 | Employé | `5678` |
 
+**Mode synchronisé** — comptes nominatifs :
+
+- Le propriétaire crée dans **Paramètres → Codes d'accès** un compte par
+  employé avec son **nom** et un **code personnel unique** (6 à 8 chiffres en
+  production). Il peut aussi renommer, changer le code ou désactiver un
+  compte.
+- Chaque employé se connecte avec son propre code ; son nom est inscrit sur
+  les documents, paiements, retours, notes et audits qu'il crée.
+- Les empreintes hors ligne de tous les comptes actifs sont copiées sur
+  l'appareil à la connexion serveur. Hors ligne, le code saisi identifie le
+  compte correspondant (id, nom, rôle). Un compte désactivé disparaît de la
+  liste au pull suivant et ses tokens sont révoqués.
 - Les codes sont **hachés** (SHA-256 + sel aléatoire) dans
   `flutter_secure_storage` ; ils ne sont jamais stockés en clair.
-- Ils se modifient dans **Paramètres → Codes d'accès** (propriétaire uniquement).
 - Après **5 essais** incorrects, l'accès est bloqué **30 secondes**.
 - Le rappel des codes par défaut disparaît dès qu'un code a été personnalisé.
 
@@ -250,8 +265,11 @@ aucun appel réseau.
 
 Avec `--dart-define=SYNC_BASE_URL=https://api.exemple.bj/api/v1` :
 
-- première connexion **en ligne** sur un appareil neuf (les empreintes de
-  codes hors ligne sont ensuite disponibles) ;
+- première connexion **en ligne** sur un appareil neuf (les empreintes des
+  comptes actifs sont ensuite disponibles pour la connexion hors ligne) ;
+- backend Laravel 13 + **MongoDB** (Atlas en production), comptes employés
+  nominatifs synchronisés (`user_codes`) et gestion en ligne depuis
+  **Paramètres → Codes d'accès** ;
 - file d'attente locale (`sync_outbox`) et métadonnées (`sync_meta`) dans des
   boîtes Hive annexes, sans modifier les modèles existants ;
 - envoi automatique après une écriture, au retour au premier plan, toutes les
@@ -266,7 +284,8 @@ Avec `--dart-define=SYNC_BASE_URL=https://api.exemple.bj/api/v1` :
 Le contrat serveur est documenté dans
 `D:\gest-stock\backend\docs\SYNC.md`. Les tests Flutter couvrent la
 sérialisation, le hachage canonique, les plages et les 21 règles métier
-existantes.
+existantes. Le backend expose `/users` pour créer, renommer, désactiver les
+employés et changer leur code personnel.
 
 ### PDF
 - Généré **sur l'appareil** avec `pdf` + `printing` (aucun réseau).
@@ -339,10 +358,10 @@ sont dans `screens/`. Ils ont servi à vérifier :
 ## 10. Points à confirmer / limites connues
 
 1. **Backend optionnel** : l'application reste utilisable sans serveur. Le
-   backend Laravel 13 est développé dans `D:\gest-stock\backend` (API
-   `/api/v1`, synchronisation push/pull, tests) ; la connexion se fait au
-   build avec `SYNC_BASE_URL`. Le déploiement officiel Render/R2 est l'étape
-   suivante.
+   backend Laravel 13 + MongoDB est développé dans `D:\gest-stock\backend`
+   (API `/api/v1`, synchronisation push/pull, comptes nominatifs, tests) ; la
+   connexion se fait au build avec `SYNC_BASE_URL`. Le déploiement officiel
+   Render + Atlas + R2 est l'étape suivante.
 2. **Droits de l'employé** : conformément aux hypothèses du cahier des charges,
    l'employé peut fermer une facture, voir les notes et gérer les clients.
    Il ne peut pas supprimer, voir l'historique, les bilans, les paramètres ni

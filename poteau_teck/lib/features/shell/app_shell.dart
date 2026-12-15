@@ -276,8 +276,8 @@ class _NavigationPanel extends ConsumerWidget {
     final CompanySettings settings = ref.watch(settingsProvider);
     final AuthState auth = ref.watch(authProvider);
     final UserRole role = auth.user?.role ?? UserRole.employee;
-    final String displayName =
-        role.isOwner ? settings.ownerDisplayName : settings.employeeDisplayName;
+    final String displayName = auth.user?.resolveDisplayName(settings) ??
+        (role.isOwner ? settings.ownerDisplayName : settings.employeeDisplayName);
     final String location = GoRouterState.of(context).uri.path;
 
     final List<_DrawerEntry> entries = <_DrawerEntry>[

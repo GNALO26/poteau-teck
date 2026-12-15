@@ -9,6 +9,14 @@ return [
     'default_owner_code' => (string) env('INITIAL_OWNER_CODE', '1234'),
     'default_employee_code' => (string) env('INITIAL_EMPLOYEE_CODE', '5678'),
 
+    // Utilisés au premier seed uniquement. Le compte employé initial est
+    // facultatif : en production, le propriétaire crée ses employés depuis
+    // l'application (Paramètres → Codes d'accès).
+    'seed_owner_code' => env('INITIAL_OWNER_CODE'),
+    'seed_owner_name' => (string) env('INITIAL_OWNER_NAME', 'Armel'),
+    'seed_employee_code' => env('INITIAL_EMPLOYEE_CODE'),
+    'seed_employee_name' => (string) env('INITIAL_EMPLOYEE_NAME', 'Employé'),
+
     'token_expiration_minutes' => env('SANCTUM_TOKEN_EXPIRATION') !== null
         && env('SANCTUM_TOKEN_EXPIRATION') !== ''
         ? (int) env('SANCTUM_TOKEN_EXPIRATION')

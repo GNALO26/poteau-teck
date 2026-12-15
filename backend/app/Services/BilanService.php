@@ -6,7 +6,6 @@ use App\Enums\DocumentType;
 use App\Models\Document;
 use App\Models\Payment;
 use App\Support\DateCodec;
-use Carbon\CarbonImmutable;
 
 final class BilanService
 {
@@ -16,7 +15,7 @@ final class BilanService
     public function compute(string $from, string $to): array
     {
         $start = DateCodec::parseDate($from)->startOfDay();
-        $end = DateCodec::parseDate($to)->startOfDay();
+        $end = DateCodec::parseDate($to)->endOfDay();
 
         $invoices = Document::query()
             ->where('type', DocumentType::Invoice->value)

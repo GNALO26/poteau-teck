@@ -327,9 +327,10 @@ class _DocumentFormState extends ConsumerState<_DocumentForm> {
   String get _userName {
     final CompanySettings settings = ref.read(settingsProvider);
     final AuthState auth = ref.read(authProvider);
-    return (auth.user?.isOwner ?? true)
-        ? settings.ownerDisplayName
-        : settings.employeeDisplayName;
+    return auth.user?.resolveDisplayName(settings) ??
+        ((auth.user?.isOwner ?? true)
+            ? settings.ownerDisplayName
+            : settings.employeeDisplayName);
   }
 
   Future<void> _pickClient() async {

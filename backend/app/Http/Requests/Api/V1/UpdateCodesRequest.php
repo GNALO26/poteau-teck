@@ -21,7 +21,8 @@ class UpdateCodesRequest extends FormRequest
 
         return [
             'current_code' => ['required', 'string', 'min:4', 'max:8'],
-            'target_role' => ['required', 'string', 'in:owner,employee'],
+            'target_role' => ['nullable', 'required_without:target_user_id', 'string', 'in:owner,employee'],
+            'target_user_id' => ['nullable', 'required_without:target_role', 'uuid'],
             'new_code' => ['required', 'string', 'regex:/^\d{'.$min.','.$max.'}$/'],
         ];
     }

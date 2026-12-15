@@ -2,16 +2,15 @@
 
 namespace Tests\Feature;
 
-use App\Models\Material;
 use App\Models\User;
-use Database\Seeders\RolePermissionSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\Concerns\RefreshesMongoDatabase;
 use Tests\TestCase;
 
 class SyncCoreTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshesMongoDatabase;
 
     private User $owner;
 
@@ -26,7 +25,6 @@ class SyncCoreTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(RolePermissionSeeder::class);
         $this->owner = User::factory()->owner()->withCode('123456')->create();
         $this->loginAs($this->owner, '123456');
     }
@@ -305,7 +303,7 @@ class SyncCoreTest extends TestCase
      * @param  array<int, array<string, mixed>>  $operations
      * @param  array<string, string>|null  $headers
      */
-    private function push(array $operations, ?array $headers = null): \Illuminate\Testing\TestResponse
+    private function push(array $operations, ?array $headers = null): TestResponse
     {
         $headers ??= $this->headers;
 

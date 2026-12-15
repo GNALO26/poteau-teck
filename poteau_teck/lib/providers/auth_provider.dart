@@ -9,6 +9,7 @@ import '../data/models/enums.dart';
 import '../data/services/secure_code_service.dart';
 import '../data/sync/sync_auth_service.dart';
 import '../data/sync/sync_events.dart';
+import '../data/sync/sync_models.dart';
 import '../data/sync/sync_session.dart';
 import 'storage_providers.dart';
 
@@ -91,8 +92,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
 
     try {
-      await _codes.ensureDefaults();
-
       if (SyncConfig.enabled) {
         final SyncLoginOutcome outcome = await _syncAuth.login(value);
 
@@ -101,7 +100,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
             (UserRole candidate) => candidate.name == outcome.role,
             orElse: () => UserRole.owner,
           );
-          _authenticate(role);
+          _authenticate(
+            role,
+            id: outcome.userId ?? '',
+            name: outcome.name ?? '',
+          );
           return;
         }
 
@@ -119,8 +122,33 @@ class AuthNotifier extends StateNotifier<AuthState> {
           );
           return;
         }
+
+        final OfflineCode? synced = await _syncAuth.identifyOffline(value);
+        if (!mounted) return;
+
+        if (synced != null) {
+          final UserRole role = UserRole.values.firstWhere(
+            (UserRole candidate) => candidate.name == synced.role,
+            orElse: () => UserRole.employee,
+          );
+          _authenticate(role, id: synced.id, name: synced.name);
+          return;
+        }
+
+        // Compatibilité avec une installation antérieure : les empreintes
+        // de rôle historiques restent valables jusqu'à la prochaine synchro.
+        final UserRole? legacyRole = await _codes.identify(value);
+        if (!mounted) return;
+        if (legacyRole != null) {
+          _authenticate(legacyRole);
+          return;
+        }
+
+        _registerFailure('Code incorrect.');
+        return;
       }
 
+      await _codes.ensureDefaults();
       final UserRole? role = await _codes.identify(value);
       if (!mounted) return;
 
@@ -139,9 +167,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  void _authenticate(UserRole role) {
+  void _authenticate(UserRole role, {String id = '', String name = ''}) {
     SyncSession.role = role.name;
-    state = AuthState(user: AppUser(role: role));
+    state = AuthState(user: AppUser(role: role, id: id, name: name));
     SyncEvents.notifyMutation();
   }
 

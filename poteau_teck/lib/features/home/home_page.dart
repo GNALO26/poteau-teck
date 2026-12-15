@@ -42,8 +42,8 @@ class HomePage extends ConsumerWidget {
         .toList();
 
     final UserRole role = auth.user?.role ?? UserRole.owner;
-    final String name =
-        role.isOwner ? settings.ownerDisplayName : settings.employeeDisplayName;
+    final String name = auth.user?.resolveDisplayName(settings) ??
+        (role.isOwner ? settings.ownerDisplayName : settings.employeeDisplayName);
     final bool completelyEmpty = materials.isEmpty && documents.isEmpty;
     final bool noDocuments = documents.isEmpty;
 

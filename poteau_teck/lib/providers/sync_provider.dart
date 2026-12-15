@@ -198,6 +198,51 @@ class SyncNotifier extends StateNotifier<SyncStatus> {
     return result.error;
   }
 
+  Future<SyncUsersResult> fetchUsers() => _auth.fetchUsers();
+
+  Future<String?> createEmployee({
+    required String name,
+    required String code,
+  }) async {
+    final SyncCodeChangeResult result = await _auth.createEmployee(
+      name: name,
+      code: code,
+    );
+
+    await refresh();
+    return result.error;
+  }
+
+  Future<String?> updateEmployee({
+    required String userId,
+    String? name,
+    bool? isActive,
+  }) async {
+    final SyncCodeChangeResult result = await _auth.updateEmployee(
+      userId: userId,
+      name: name,
+      isActive: isActive,
+    );
+
+    await refresh();
+    return result.error;
+  }
+
+  Future<String?> updateEmployeeCode({
+    required String userId,
+    required String currentCode,
+    required String newCode,
+  }) async {
+    final SyncCodeChangeResult result = await _auth.updateEmployeeCode(
+      userId: userId,
+      currentCode: currentCode,
+      newCode: newCode,
+    );
+
+    await refresh();
+    return result.error;
+  }
+
   Future<void> retryDead() async {
     await _store.retryDeadOperations();
     await refresh();

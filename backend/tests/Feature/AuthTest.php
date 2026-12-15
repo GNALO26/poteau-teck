@@ -5,13 +5,13 @@ namespace Tests\Feature;
 use App\Models\Device;
 use App\Models\User;
 use App\Support\CodeHasher;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Tests\Concerns\RefreshesMongoDatabase;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshesMongoDatabase;
 
     public function test_owner_can_login_with_code_and_receive_a_device_token(): void
     {

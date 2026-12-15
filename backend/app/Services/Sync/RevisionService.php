@@ -4,6 +4,7 @@ namespace App\Services\Sync;
 
 use App\Enums\RevisionChangeKind;
 use App\Models\Revision;
+use Illuminate\Support\Facades\DB;
 
 final class RevisionService
 {
@@ -13,17 +14,41 @@ final class RevisionService
         ?string $operationId,
         RevisionChangeKind $kind,
     ): int {
-        return (int) Revision::query()->create([
+        $revision = $this->incrementCounter();
+
+        Revision::query()->create([
+            'revision' => $revision,
             'entity_type' => $entityType,
             'entity_id' => $entityId,
             'operation_id' => $operationId,
             'change_kind' => $kind->value,
             'changed_at' => now(),
-        ])->id;
+        ]);
+
+        return $revision;
     }
 
     public function current(): int
     {
-        return (int) Revision::query()->max('id');
+        $value = DB::table('counters')->where('_id', 'revisions')->value('seq');
+
+        if ($value !== null) {
+            return (int) $value;
+        }
+
+        return (int) Revision::query()->max('revision');
+    }
+
+    private function incrementCounter(): int
+    {
+        if (! DB::table('counters')->where('_id', 'revisions')->exists()) {
+            DB::table('counters')->insert(['_id' => 'revisions', 'seq' => 0]);
+        }
+
+        DB::table('counters')
+            ->where('_id', 'revisions')
+            ->increment('seq');
+
+        return (int) DB::table('counters')->where('_id', 'revisions')->value('seq');
     }
 }

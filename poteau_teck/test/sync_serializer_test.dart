@@ -9,6 +9,7 @@ import 'package:poteau_teck/data/models/enums.dart';
 import 'package:poteau_teck/data/models/material.dart';
 import 'package:poteau_teck/data/models/payment.dart';
 import 'package:poteau_teck/data/models/rental_document.dart';
+import 'package:poteau_teck/data/sync/sync_models.dart';
 import 'package:poteau_teck/data/sync/sync_serializer.dart';
 
 void main() {
@@ -145,5 +146,41 @@ void main() {
 
     expect(first, second);
     expect(first, hasLength(64));
+  });
+
+  test('offline code keeps nominative identity and active flag', () {
+    final OfflineCode code = OfflineCode.fromMap(<String, dynamic>{
+      'id': 'user-1',
+      'role': 'employee',
+      'name': 'Awa Dossou',
+      'is_active': true,
+      'offline_salt': 'salt',
+      'offline_hash': 'hash',
+      'code_version': 2,
+      'must_change_code': false,
+      'updated_at': '2026-12-15T10:00:00+00:00',
+    });
+
+    expect(code.id, 'user-1');
+    expect(code.role, 'employee');
+    expect(code.name, 'Awa Dossou');
+    expect(code.isActive, isTrue);
+    expect(code.codeVersion, 2);
+
+    final OfflineCode inactive = OfflineCode.fromMap(<String, dynamic>{
+      ...code.toMap(),
+      'is_active': false,
+    });
+    expect(inactive.isActive, isFalse);
+    expect(inactive.id, 'user-1');
+
+    final OfflineCode legacy = OfflineCode.fromMap(<String, dynamic>{
+      'role': 'owner',
+      'offline_salt': 's',
+      'offline_hash': 'h',
+    });
+    expect(legacy.id, 'owner');
+    expect(legacy.name, isEmpty);
+    expect(legacy.isActive, isTrue);
   });
 }

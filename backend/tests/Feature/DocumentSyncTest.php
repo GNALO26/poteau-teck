@@ -3,19 +3,17 @@
 namespace Tests\Feature;
 
 use App\Models\Document;
-use App\Models\LineReturn;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\StockService;
-use Database\Seeders\RolePermissionSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Tests\Concerns\RefreshesMongoDatabase;
 use Tests\TestCase;
 
 class DocumentSyncTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshesMongoDatabase;
 
     private User $owner;
 
@@ -26,7 +24,6 @@ class DocumentSyncTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(RolePermissionSeeder::class);
         $this->owner = User::factory()->owner()->withCode('123456')->create();
         $this->loginAs($this->owner, '123456');
     }

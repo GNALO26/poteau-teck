@@ -11,6 +11,8 @@ class SyncLoginOutcome {
   const SyncLoginOutcome({
     required this.success,
     this.role,
+    this.userId,
+    this.name,
     this.offline = false,
     this.error,
     this.bootstrap = false,
@@ -18,6 +20,8 @@ class SyncLoginOutcome {
 
   final bool success;
   final String? role;
+  final String? userId;
+  final String? name;
   final bool offline;
   final String? error;
   final bool bootstrap;
@@ -30,6 +34,18 @@ class SyncCodeChangeResult {
   const SyncCodeChangeResult({required this.success, this.error});
 
   final bool success;
+  final String? error;
+}
+
+class SyncUsersResult {
+  const SyncUsersResult({
+    required this.success,
+    this.users = const <Map<String, dynamic>>[],
+    this.error,
+  });
+
+  final bool success;
+  final List<Map<String, dynamic>> users;
   final String? error;
 }
 
@@ -71,9 +87,12 @@ class SyncAuthService {
       );
 
       final String? token = response['token'] as String?;
-      final Map<String, dynamic>? user =
-          response['user'] is Map ? Map<String, dynamic>.from(response['user'] as Map) : null;
+      final Map<String, dynamic>? user = response['user'] is Map
+          ? Map<String, dynamic>.from(response['user'] as Map)
+          : null;
       final String? role = user?['role'] as String?;
+      final String? userId = user?['id'] as String?;
+      final String? name = user?['name'] as String?;
 
       if (token == null || role == null) {
         return const SyncLoginOutcome(
@@ -109,6 +128,8 @@ class SyncAuthService {
       return SyncLoginOutcome(
         success: true,
         role: role,
+        userId: userId,
+        name: name,
         bootstrap: bootstrap,
       );
     } on SyncApiException catch (error) {
@@ -133,6 +154,9 @@ class SyncAuthService {
   Future<SyncCodePolicy> get policy => _secure.codePolicy();
 
   Future<bool> get codesSynced => _secure.codesSynced;
+
+  Future<OfflineCode?> identifyOffline(String code) =>
+      _secure.identifyOffline(code);
 
   Future<SyncCodeChangeResult> changeCode({
     required String role,
@@ -160,20 +184,7 @@ class SyncAuthService {
         newCode: newCode,
       );
 
-      final SyncCodePolicy policy = SyncCodePolicy.fromMap(
-        response['code_policy'] is Map
-            ? Map<String, dynamic>.from(response['code_policy'] as Map)
-            : null,
-      );
-
-      await _secure.importOfflineCodes(
-        SyncSerializer.offlineCodesFrom(
-          (response['offline_codes'] as List<dynamic>?) ?? const <dynamic>[],
-        ),
-        policy,
-      );
-
-      await _secure.saveCodePolicy(policy);
+      await _applyCredentials(response);
 
       return const SyncCodeChangeResult(success: true);
     } on SyncApiException catch (error) {
@@ -205,20 +216,123 @@ class SyncAuthService {
         targetRole: role,
       );
 
-      final SyncCodePolicy policy = SyncCodePolicy.fromMap(
-        response['code_policy'] is Map
-            ? Map<String, dynamic>.from(response['code_policy'] as Map)
-            : null,
+      await _applyCredentials(response);
+
+      return const SyncCodeChangeResult(success: true);
+    } on SyncApiException catch (error) {
+      return SyncCodeChangeResult(success: false, error: error.message);
+    }
+  }
+
+  Future<SyncUsersResult> fetchUsers() async {
+    final _Session? session = await _session();
+    if (session == null) {
+      return const SyncUsersResult(
+        success: false,
+        error: 'Connexion au serveur requise pour gérer les comptes.',
+      );
+    }
+
+    try {
+      final Map<String, dynamic> response = await _api.listUsers(
+        token: session.token,
+        deviceId: session.deviceId,
       );
 
-      await _secure.importOfflineCodes(
-        SyncSerializer.offlineCodesFrom(
-          (response['offline_codes'] as List<dynamic>?) ?? const <dynamic>[],
-        ),
-        policy,
+      final List<Map<String, dynamic>> users =
+          ((response['users'] as List<dynamic>?) ?? const <dynamic>[])
+              .whereType<Map>()
+              .map((Map<dynamic, dynamic> item) =>
+                  Map<String, dynamic>.from(item))
+              .toList();
+
+      return SyncUsersResult(success: true, users: users);
+    } on SyncApiException catch (error) {
+      return SyncUsersResult(success: false, error: error.message);
+    }
+  }
+
+  Future<SyncCodeChangeResult> createEmployee({
+    required String name,
+    required String code,
+  }) async {
+    final _Session? session = await _session();
+    if (session == null) {
+      return const SyncCodeChangeResult(
+        success: false,
+        error: 'Connexion au serveur requise pour créer un employé.',
+      );
+    }
+
+    try {
+      final Map<String, dynamic> response = await _api.createUser(
+        token: session.token,
+        deviceId: session.deviceId,
+        name: name,
+        code: code,
       );
 
-      await _secure.saveCodePolicy(policy);
+      await _applyCredentials(response);
+
+      return const SyncCodeChangeResult(success: true);
+    } on SyncApiException catch (error) {
+      return SyncCodeChangeResult(success: false, error: error.message);
+    }
+  }
+
+  Future<SyncCodeChangeResult> updateEmployee({
+    required String userId,
+    String? name,
+    bool? isActive,
+  }) async {
+    final _Session? session = await _session();
+    if (session == null) {
+      return const SyncCodeChangeResult(
+        success: false,
+        error: 'Connexion au serveur requise pour modifier un employé.',
+      );
+    }
+
+    try {
+      final Map<String, dynamic> response = await _api.updateUser(
+        token: session.token,
+        deviceId: session.deviceId,
+        userId: userId,
+        name: name,
+        isActive: isActive,
+      );
+
+      await _applyCredentials(response);
+
+      return const SyncCodeChangeResult(success: true);
+    } on SyncApiException catch (error) {
+      return SyncCodeChangeResult(success: false, error: error.message);
+    }
+  }
+
+  Future<SyncCodeChangeResult> updateEmployeeCode({
+    required String userId,
+    required String currentCode,
+    required String newCode,
+  }) async {
+    final _Session? session = await _session();
+    if (session == null) {
+      return const SyncCodeChangeResult(
+        success: false,
+        error: 'Connexion au serveur requise pour modifier un code.',
+      );
+    }
+
+    try {
+      final Map<String, dynamic> response = await _api.updateUserCode(
+        token: session.token,
+        deviceId: session.deviceId,
+        userId: userId,
+        currentCode: currentCode,
+        newCode: newCode,
+      );
+
+      await _applyCredentials(response);
 
       return const SyncCodeChangeResult(success: true);
     } on SyncApiException catch (error) {
@@ -242,4 +356,35 @@ class SyncAuthService {
 
     await _secure.clearSession();
   }
+
+  Future<void> _applyCredentials(Map<String, dynamic> response) async {
+    final SyncCodePolicy policy = SyncCodePolicy.fromMap(
+      response['code_policy'] is Map
+          ? Map<String, dynamic>.from(response['code_policy'] as Map)
+          : null,
+    );
+
+    await _secure.importOfflineCodes(
+      SyncSerializer.offlineCodesFrom(
+        (response['offline_codes'] as List<dynamic>?) ?? const <dynamic>[],
+      ),
+      policy,
+    );
+
+    await _secure.saveCodePolicy(policy);
+  }
+
+  Future<_Session?> _session() async {
+    final String? token = await _secure.token();
+    final String? storedRole = await _secure.role();
+    if (token == null || storedRole == null) return null;
+    return _Session(token: token, deviceId: await _secure.deviceId());
+  }
+}
+
+class _Session {
+  const _Session({required this.token, required this.deviceId});
+
+  final String token;
+  final String deviceId;
 }

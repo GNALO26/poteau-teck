@@ -8,7 +8,7 @@ use App\Models\User;
 use App\Services\Sync\RevisionService;
 use App\Support\CodeHasher;
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Role;
+use RuntimeException;
 
 class UserSeeder extends Seeder
 {
@@ -18,58 +18,75 @@ class UserSeeder extends Seeder
 
     public function run(): void
     {
+        $ownerCode = trim((string) config('poteau.seed_owner_code'));
+
+        if ($ownerCode === '') {
+            if (app()->environment('production')) {
+                throw new RuntimeException(
+                    'INITIAL_OWNER_CODE est obligatoire pour le premier seed en production.'
+                );
+            }
+
+            $ownerCode = '1234';
+        }
+
         $this->seedUser(
             self::OWNER_ID,
-            'owner',
             UserRole::Owner,
-            (string) env('INITIAL_OWNER_CODE', '1234'),
-            (string) env('INITIAL_OWNER_NAME', 'Armel'),
+            $ownerCode,
+            trim((string) config('poteau.seed_owner_name')) ?: 'Armel',
         );
+
+        $employeeCode = trim((string) config('poteau.seed_employee_code'));
+
+        if ($employeeCode === '') {
+            return;
+        }
 
         $this->seedUser(
             self::EMPLOYEE_ID,
-            'employee',
             UserRole::Employee,
-            (string) env('INITIAL_EMPLOYEE_CODE', '5678'),
-            (string) env('INITIAL_EMPLOYEE_NAME', 'Employé'),
+            $employeeCode,
+            trim((string) config('poteau.seed_employee_name')) ?: 'Employé',
         );
     }
 
     private function seedUser(
         string $id,
-        string $roleName,
         UserRole $role,
         string $code,
         string $name,
-    ): void {
+    ): ?User {
         $user = User::query()->find($id);
 
-        if ($user === null) {
-            $credentials = CodeHasher::credentials($code);
-
-            $user = User::query()->create([
-                'id' => $id,
-                'name' => $name,
-                'role' => $role,
-                'code_hash' => $credentials['code_hash'],
-                'offline_salt' => $credentials['offline_salt'],
-                'offline_hash' => $credentials['offline_hash'],
-                'code_version' => 1,
-                'must_change_code' => $this->mustChange($code),
-                'is_active' => true,
-            ]);
-
-            $revision = app(RevisionService::class)->next(
-                'user_codes',
-                $user->id,
-                null,
-                RevisionChangeKind::Upsert,
-            );
-
-            $user->forceFill(['server_revision' => $revision])->save();
+        if ($user !== null) {
+            return null;
         }
 
-        $user->syncRoles([Role::findOrCreate($roleName, 'web')]);
+        $credentials = CodeHasher::credentials($code);
+
+        $user = User::query()->create([
+            'id' => $id,
+            'name' => $name,
+            'role' => $role,
+            'code_hash' => $credentials['code_hash'],
+            'offline_salt' => $credentials['offline_salt'],
+            'offline_hash' => $credentials['offline_hash'],
+            'code_version' => 1,
+            'must_change_code' => $this->mustChange($code),
+            'is_active' => true,
+        ]);
+
+        $revision = app(RevisionService::class)->next(
+            'user_codes',
+            $user->id,
+            null,
+            RevisionChangeKind::Upsert,
+        );
+
+        $user->forceFill(['server_revision' => $revision])->save();
+
+        return $user;
     }
 
     private function mustChange(string $code): bool

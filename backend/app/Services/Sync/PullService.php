@@ -23,15 +23,15 @@ final class PullService
         $limit = max(1, min($limit, (int) config('poteau.pull_max_limit')));
 
         $revisions = Revision::query()
-            ->where('id', '>', $cursor)
-            ->orderBy('id')
+            ->where('revision', '>', $cursor)
+            ->orderBy('revision')
             ->limit($limit + 1)
             ->get();
 
         $hasMore = $revisions->count() > $limit;
         $page = $revisions->take($limit)->values();
         $nextCursor = $page->isNotEmpty()
-            ? (int) $page->last()->id
+            ? (int) $page->last()->revision
             : $cursor;
 
         $changes = [];
@@ -65,7 +65,7 @@ final class PullService
         $id = $revision->entity_id;
 
         $base = [
-            'revision' => (int) $revision->id,
+            'revision' => (int) $revision->revision,
             'entity' => $entity,
             'id' => $id,
         ];

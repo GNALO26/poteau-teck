@@ -4,16 +4,20 @@ WORKDIR /app
 
 COPY composer.json composer.lock ./
 
+# L'extension mongodb n'est pas présente dans l'image Composer ; elle est
+# compilée dans l'image d'exécution ci-dessous. On ignore donc uniquement
+# cette exigence de plateforme pendant l'installation des dépendances.
 RUN composer install \
     --no-dev \
     --no-autoloader \
     --no-scripts \
     --prefer-dist \
-    --no-interaction
+    --no-interaction \
+    --ignore-platform-req=ext-mongodb
 
 COPY . .
 
-RUN composer dump-autoload --optimize --no-scripts
+RUN composer dump-autoload --optimize --no-scripts --ignore-platform-req=ext-mongodb
 
 FROM php:8.4-apache
 
@@ -21,11 +25,15 @@ ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        libpq-dev \
+        $PHPIZE_DEPS \
+        libonig-dev \
         libicu-dev \
         libzip-dev \
+        libssl-dev \
         unzip \
-    && docker-php-ext-install pdo_pgsql pgsql intl zip mbstring opcache \
+    && pecl install mongodb-2.5.10 \
+    && docker-php-ext-enable mongodb \
+    && docker-php-ext-install intl zip mbstring opcache \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
 

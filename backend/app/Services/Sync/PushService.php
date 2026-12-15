@@ -9,7 +9,6 @@ use App\Models\SyncOperation;
 use App\Models\User;
 use App\Services\DocumentService;
 use App\Services\Sync\Handlers\EntityHandlers;
-use App\Services\Sync\ConflictService;
 use App\Support\PayloadHash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -23,8 +22,7 @@ final class PushService
         private readonly DocumentService $documents,
         private readonly RevisionService $revisions,
         private readonly ConflictService $conflicts,
-    ) {
-    }
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -119,7 +117,7 @@ final class PushService
                 ]);
 
                 return $array;
-            });
+            }, 3);
 
             return ['op_id' => $opId] + $result;
         } catch (ValidationException $exception) {

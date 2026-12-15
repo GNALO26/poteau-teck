@@ -361,11 +361,12 @@ class _DocumentDetailContent extends ConsumerWidget {
 
   String _userName(WidgetRef ref) {
     final CompanySettings settings = ref.read(settingsProvider);
-    final UserRole role =
-        ref.read(authProvider).user?.role ?? UserRole.employee;
-    return role.isOwner
-        ? settings.ownerDisplayName
-        : settings.employeeDisplayName;
+    final AuthState auth = ref.read(authProvider);
+    final UserRole role = auth.user?.role ?? UserRole.employee;
+    return auth.user?.resolveDisplayName(settings) ??
+        (role.isOwner
+            ? settings.ownerDisplayName
+            : settings.employeeDisplayName);
   }
 
   Future<void> _payment(BuildContext context, WidgetRef ref) async {
