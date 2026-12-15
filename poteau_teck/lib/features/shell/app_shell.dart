@@ -439,37 +439,6 @@ class _NavigationPanel extends ConsumerWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: palette.primaryTint,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Icon(
-                    Icons.cloud_off_rounded,
-                    size: 16,
-                    color: palette.onPrimaryTint,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Fonctionne sans internet. Les données restent sur cet appareil.',
-                      style: context.texts.bodySmall?.copyWith(
-                        color: palette.onPrimaryTint,
-                        fontSize: 11.5,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: TextButton.icon(
               onPressed: () async {

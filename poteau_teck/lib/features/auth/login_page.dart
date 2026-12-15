@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/company_settings.dart';
@@ -61,8 +60,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final AppPalette palette = context.palette;
     final CompanySettings settings = ref.watch(settingsProvider);
     final AuthState auth = ref.watch(authProvider);
-    final bool showDefaults =
-        ref.watch(usingDefaultCodesProvider).valueOrNull ?? false;
 
     final DateTime now = DateTime.now();
     final bool locked = auth.isLocked(now);
@@ -132,13 +129,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           color: palette.text,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Entrez votre code d\'accès pour ouvrir l\'application.',
-                        style: context.texts.bodyLarge?.copyWith(
-                          color: palette.muted,
-                        ),
-                      ),
                       const SizedBox(height: 24),
                       Container(
                         padding: const EdgeInsets.all(20),
@@ -193,10 +183,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   fontSize: 26,
                                   letterSpacing: 8,
                                   color: palette.muted.withOpacity(0.45),
-                                ),
-                                prefixIcon: Icon(
-                                  Icons.lock_outline_rounded,
-                                  color: palette.muted,
                                 ),
                                 suffixIcon: IconButton(
                                   onPressed: () =>
@@ -259,73 +245,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   : Text(
                                       locked
                                           ? 'Réessayer dans ${seconds + 1} s'
-                                          : 'Ouvrir l\'application',
+                                          : 'Se connecter',
                                     ),
                             ),
                           ],
-                        ),
-                      ),
-                      if (showDefaults) ...<Widget>[
-                        const SizedBox(height: 14),
-                        Container(
-                          padding: const EdgeInsets.all(13),
-                          decoration: BoxDecoration(
-                            color: palette.primaryTint,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Icon(
-                                Icons.key_rounded,
-                                size: 18,
-                                color: palette.onPrimaryTint,
-                              ),
-                              const SizedBox(width: 9),
-                              Expanded(
-                                child: Text(
-                                  'Première ouverture — Propriétaire : '
-                                  '${AppConstants.defaultOwnerCode} · '
-                                  'Employé : ${AppConstants.defaultEmployeeCode}. '
-                                  'Ces codes se modifient dans les Paramètres.',
-                                  style: context.texts.bodySmall?.copyWith(
-                                    color: palette.onPrimaryTint,
-                                    height: 1.45,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 26),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          Icon(
-                            Icons.cloud_off_rounded,
-                            size: 15,
-                            color: palette.muted,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              'Fonctionne hors ligne.',
-                              style: context.texts.bodySmall?.copyWith(
-                                color: palette.muted,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'v${AppConstants.appVersion}',
-                        textAlign: TextAlign.center,
-                        style: context.texts.bodySmall?.copyWith(
-                          color: palette.muted.withOpacity(0.65),
-                          fontSize: 11,
                         ),
                       ),
                     ],

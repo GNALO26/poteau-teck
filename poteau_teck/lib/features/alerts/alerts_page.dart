@@ -122,21 +122,6 @@ class _AlertsPageState extends ConsumerState<AlertsPage> {
                   ),
               ],
             ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Icon(Icons.cloud_off_rounded, size: 14, color: palette.muted),
-              const SizedBox(width: 5),
-              Text(
-                'Calculé sur le téléphone, fonctionne sans internet',
-                style: context.texts.bodySmall?.copyWith(
-                  color: palette.muted,
-                  fontSize: 10.5,
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );

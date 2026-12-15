@@ -64,12 +64,6 @@ class _LocalAccessCodesPage extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: <Widget>[
-            _InfoBanner(
-              text: 'Les codes sont hachés et vérifiés sur l\'appareil, sans '
-                  'internet. Après ${AppConstants.maxLoginAttempts} essais '
-                  'incorrects, l\'accès est bloqué '
-                  '${AppConstants.lockoutDuration.inSeconds} secondes.',
-            ),
             if (defaults) ...<Widget>[
               const SizedBox(height: 12),
               const _DefaultCodesWarning(),
@@ -77,7 +71,7 @@ class _LocalAccessCodesPage extends ConsumerWidget {
             const SizedBox(height: 14),
             _AccountCard(
               name: settings.ownerDisplayName,
-              subtitle: '4 à 8 chiffres · jamais stocké en clair',
+              subtitle: 'Code d\'accès',
               roleLabel: UserRole.owner.label,
               actions: <Widget>[
                 OutlinedButton(
@@ -89,7 +83,7 @@ class _LocalAccessCodesPage extends ConsumerWidget {
             const SizedBox(height: 10),
             _AccountCard(
               name: settings.employeeDisplayName,
-              subtitle: '4 à 8 chiffres · jamais stocké en clair',
+              subtitle: 'Code d\'accès',
               roleLabel: UserRole.employee.label,
               actions: <Widget>[
                 OutlinedButton(
@@ -111,16 +105,6 @@ class _LocalAccessCodesPage extends ConsumerWidget {
                   'Rétablir les codes par défaut',
                   style: TextStyle(color: palette.danger),
                 ),
-              ),
-            ),
-            Text(
-              'Utile en cas de perte des codes. Les codes par défaut sont '
-              'rappelés à la connexion tant qu\'ils n\'ont pas été changés.',
-              textAlign: TextAlign.center,
-              style: context.texts.bodySmall?.copyWith(
-                color: palette.muted,
-                fontSize: 10.5,
-                height: 1.4,
               ),
             ),
           ],
@@ -173,7 +157,7 @@ class _LocalAccessCodesPage extends ConsumerWidget {
       if (!context.mounted) return;
       showAppSnackBar(
         context,
-        'Modification impossible : stockage sécurisé indisponible.',
+        'Modification impossible.',
         isError: true,
       );
     }
@@ -290,12 +274,6 @@ class _SyncAccessCodesPageState extends ConsumerState<_SyncAccessCodesPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: <Widget>[
-              const _InfoBanner(
-                text: 'Chaque employé possède un compte nominatif et un code '
-                    'personnel. Les empreintes des comptes actifs sont '
-                    'conservées hors ligne sur cet appareil ; leur gestion '
-                    'exige une connexion au serveur.',
-              ),
               if (defaults) ...<Widget>[
                 const SizedBox(height: 12),
                 const _DefaultCodesWarning(),
@@ -578,45 +556,6 @@ class _SyncAccessCodesPageState extends ConsumerState<_SyncAccessCodesPage> {
   }
 }
 
-class _InfoBanner extends StatelessWidget {
-  const _InfoBanner({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppPalette palette = context.palette;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: palette.primaryTint,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Icon(
-            Icons.security_rounded,
-            size: 21,
-            color: palette.onPrimaryTint,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: context.texts.bodySmall?.copyWith(
-                color: palette.onPrimaryTint,
-                height: 1.45,
-                fontSize: 11.5,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _DefaultCodesWarning extends StatelessWidget {
   const _DefaultCodesWarning();
 
@@ -643,14 +582,14 @@ class _DefaultCodesWarning extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Codes par défaut encore actifs',
+                  'Codes par défaut actifs',
                   style: context.texts.titleSmall?.copyWith(
                     color: palette.onWarningTint,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Changez les codes par défaut pour protéger l\'application.',
+                  'Changez les codes par défaut.',
                   style: context.texts.bodySmall?.copyWith(
                     color: palette.onWarningTint,
                     height: 1.4,
@@ -782,11 +721,9 @@ class _EmployeeCard extends StatelessWidget {
     final AppPalette palette = context.palette;
     final String name = employee['name'] as String? ?? 'Employé';
     final bool active = employee['is_active'] != false;
-    final int codeVersion = (employee['code_version'] as num?)?.toInt() ?? 1;
-
     return _AccountCard(
       name: name,
-      subtitle: 'Compte nominatif · code personnel (v$codeVersion)',
+      subtitle: 'Code personnel',
       roleLabel: 'Employé',
       isActive: active,
       actions: <Widget>[
@@ -1041,10 +978,8 @@ class _EmployeeFormDialogState extends State<_EmployeeFormDialog> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              'Créez un compte nominatif avec un code personnel de '
-              '${widget.minLength} à ${widget.maxLength} chiffres. '
-              'L\'employé pourra s\'en servir même hors ligne après sa '
-              'première connexion.',
+              'Créez le compte de l\'employé avec son code personnel '
+              '(${widget.minLength} à ${widget.maxLength} chiffres).',
               style: context.texts.bodySmall,
             ),
             const SizedBox(height: 14),
@@ -1230,8 +1165,7 @@ class _CurrentCodeDialogState extends State<_CurrentCodeDialog> {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
-            'La réinitialisation sera appliquée sur le serveur et sur tous '
-            'les appareils synchronisés.',
+            'La réinitialisation s\'appliquera sur tous les appareils.',
             style: context.texts.bodySmall,
           ),
           const SizedBox(height: 14),

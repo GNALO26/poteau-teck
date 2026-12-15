@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/config/sync_config.dart';
 import '../../core/constants.dart';
 import '../../data/sync/sync_models.dart';
 import '../../core/theme/app_colors.dart';
@@ -249,19 +248,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
-            sync.enabled
-                ? 'Les données sont sauvegardées sur le serveur et partagées '
-                    'entre les appareils autorisés.'
-                : 'Mode local : aucune synchronisation configurée. Les données '
-                    'restent uniquement sur cet appareil.',
-            style: context.texts.bodySmall?.copyWith(
-              color: palette.muted,
-              height: 1.45,
-            ),
-          ),
           if (sync.enabled) ...<Widget>[
-            const SizedBox(height: 12),
             _InfoRow(
               icon: Icons.sync_rounded,
               title: lastSync,
@@ -276,7 +263,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               title: deviceId == null
                   ? 'Appareil'
                   : 'Appareil ${deviceId.substring(0, 8)}',
-              subtitle: SyncConfig.baseUrl,
+              subtitle: 'Appareil de synchronisation',
             ),
             if (sync.needsLogin) ...<Widget>[
               const SizedBox(height: 10),
@@ -714,7 +701,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             ),
                           ),
                           Text(
-                            'Couleur d\'accent · d\'autres couleurs plus tard',
+                            'Couleur d\'accent',
                             style: context.texts.bodySmall?.copyWith(
                               color: palette.muted,
                               fontSize: 11,
@@ -745,8 +732,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ),
             title: 'Codes d\'accès',
-            subtitle:
-                'Propriétaire et employé · hachés, vérifiés sans internet',
+            subtitle: 'Gérer les comptes et les codes d\'accès',
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
@@ -768,47 +754,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           const SizedBox(height: 12),
           _syncCard(context, ref),
           const SizedBox(height: 12),
-          SectionCard(
-            title: 'Hors connexion et données',
-            leading: const Icon(Icons.cloud_off_outlined, size: 21),
-            child: Column(
-              children: <Widget>[
-                _InfoRow(
-                  icon: Icons.offline_bolt_outlined,
-                  title: 'Fonctionne sans internet',
-                  subtitle:
-                      'Factures, stock, alertes et PDF sont calculés sur l\'appareil.',
-                ),
-                const SizedBox(height: 11),
-                _InfoRow(
-                  icon: Icons.storage_rounded,
-                  title: 'Données locales',
-                  subtitle:
-                      'Hive / IndexedDB pour les données, stockage sécurisé pour les codes.',
-                ),
-                const SizedBox(height: 11),
-                _InfoRow(
-                  icon: Icons.info_outline_rounded,
-                  title: 'Version ${AppConstants.appVersion}',
-                  subtitle: 'Conçu pour ETS Poteau Teck · Savè, Bénin',
-                ),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => showLicensePage(
-                      context: context,
-                      applicationName: 'Poteau Teck',
-                      applicationVersion: AppConstants.appVersion,
-                      applicationLegalese: 'ETS Poteau Teck · Savè, Bénin',
-                    ),
-                    child: const Text('Licences open source'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: _logout,
             icon: Icon(Icons.logout_rounded, size: 19, color: palette.danger),
@@ -818,15 +763,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             style: OutlinedButton.styleFrom(
               side: BorderSide(color: palette.danger.withOpacity(0.5)),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Poteau Teck · ${AppConstants.appVersion}',
-            textAlign: TextAlign.center,
-            style: context.texts.bodySmall?.copyWith(
-              color: palette.muted.withOpacity(0.6),
-              fontSize: 10.5,
             ),
           ),
         ],

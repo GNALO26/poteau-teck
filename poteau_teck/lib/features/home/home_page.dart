@@ -749,8 +749,7 @@ class _OnboardingCard extends StatelessWidget {
           const _Step(
             number: '3',
             title: 'Suivez les retours',
-            subtitle:
-                'Alertes de retard et du 21e jour, calculées sans internet.',
+            subtitle: 'Alertes de retard et du 21e jour.',
           ),
           const SizedBox(height: 20),
           if (isOwner) ...<Widget>[
