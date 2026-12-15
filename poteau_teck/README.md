@@ -132,6 +132,10 @@ Les cibles **Android et Web** fonctionnent sans eux.
 - Les codes sont **hachés** (SHA-256 + sel aléatoire) dans
   `flutter_secure_storage` ; ils ne sont jamais stockés en clair.
 - Après **5 essais** incorrects, l'accès est bloqué **30 secondes**.
+- **Session persistante 7 jours** : après une connexion réussie, fermer ou
+  mettre l'application en arrière-plan ne redemande pas le code ; la session
+  est restaurée automatiquement pendant 7 jours. Passé ce délai (ou après
+  « Se déconnecter »), le code est redemandé.
 - Le rappel des codes par défaut disparaît dès qu'un code a été personnalisé.
 
 ---

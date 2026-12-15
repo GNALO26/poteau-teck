@@ -11,6 +11,7 @@ import '../data/repositories/stock_movement_repository.dart';
 import '../data/repositories/synced_repositories.dart';
 import '../data/services/pdf_service.dart';
 import '../data/services/secure_code_service.dart';
+import '../data/services/secure_session_service.dart';
 import '../data/services/storage_service.dart';
 import '../data/sync/number_range_store.dart';
 import '../data/sync/secure_sync_store.dart';
@@ -37,6 +38,9 @@ final Provider<SyncStore> syncStoreProvider = Provider<SyncStore>(
 
 final Provider<SecureSyncStore> secureSyncStoreProvider =
     Provider<SecureSyncStore>((Ref ref) => SecureSyncStore());
+
+final Provider<SecureSessionService> secureSessionServiceProvider =
+    Provider<SecureSessionService>((Ref ref) => SecureSessionService());
 
 final Provider<SyncApi> syncApiProvider = Provider<SyncApi>(
   (Ref ref) => HttpSyncApi(),

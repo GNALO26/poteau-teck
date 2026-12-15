@@ -7,6 +7,7 @@ import '../core/constants.dart';
 import '../data/models/app_user.dart';
 import '../data/models/enums.dart';
 import '../data/services/secure_code_service.dart';
+import '../data/services/secure_session_service.dart';
 import '../data/sync/sync_auth_service.dart';
 import '../data/sync/sync_events.dart';
 import '../data/sync/sync_models.dart';
@@ -20,6 +21,7 @@ class AuthState {
     this.error,
     this.failedAttempts = 0,
     this.lockedUntil,
+    this.restoring = false,
   });
 
   final AppUser? user;
@@ -27,6 +29,9 @@ class AuthState {
   final String? error;
   final int failedAttempts;
   final DateTime? lockedUntil;
+
+  /// Vrai pendant la lecture de la session enregistrée au démarrage.
+  final bool restoring;
 
   bool get isAuthenticated => user != null;
 
@@ -50,6 +55,7 @@ class AuthState {
     int? failedAttempts,
     DateTime? lockedUntil,
     bool clearLock = false,
+    bool? restoring,
   }) {
     return AuthState(
       user: clearUser ? null : (user ?? this.user),
@@ -57,15 +63,55 @@ class AuthState {
       error: clearError ? null : (error ?? this.error),
       failedAttempts: failedAttempts ?? this.failedAttempts,
       lockedUntil: clearLock ? null : (lockedUntil ?? this.lockedUntil),
+      restoring: restoring ?? this.restoring,
     );
   }
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
-  AuthNotifier(this._codes, this._syncAuth) : super(const AuthState());
+  AuthNotifier(this._codes, this._syncAuth, this._session)
+      : super(const AuthState(restoring: true)) {
+    unawaited(_restoreSession());
+  }
 
   final SecureCodeService _codes;
   final SyncAuthService _syncAuth;
+  final SecureSessionService _session;
+  Timer? _expiryTimer;
+
+  Future<void> _restoreSession() async {
+    try {
+      final AuthSession? session = await _session.restore();
+      if (!mounted) return;
+
+      if (session != null) {
+        SyncSession.role = session.user.role.name;
+        _scheduleExpiry(session.expiresAt);
+        state = AuthState(user: session.user);
+        SyncEvents.notifyMutation();
+        return;
+      }
+
+      state = const AuthState();
+    } catch (_) {
+      if (mounted) state = const AuthState();
+    }
+  }
+
+  /// Vérifie la session au retour au premier plan (expiration après 7 jours).
+  Future<void> checkSessionValidity() async {
+    if (!mounted || state.restoring || !state.isAuthenticated) return;
+
+    final AuthSession? session = await _session.restore();
+    if (!mounted) return;
+
+    if (session == null) {
+      await _expireSession();
+      return;
+    }
+
+    _scheduleExpiry(session.expiresAt);
+  }
 
   Future<void> login(String code) async {
     if (state.busy) return;
@@ -100,7 +146,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
             (UserRole candidate) => candidate.name == outcome.role,
             orElse: () => UserRole.owner,
           );
-          _authenticate(
+          await _authenticate(
             role,
             id: outcome.userId ?? '',
             name: outcome.name ?? '',
@@ -131,7 +177,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
             (UserRole candidate) => candidate.name == synced.role,
             orElse: () => UserRole.employee,
           );
-          _authenticate(role, id: synced.id, name: synced.name);
+          await _authenticate(role, id: synced.id, name: synced.name);
           return;
         }
 
@@ -140,7 +186,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         final UserRole? legacyRole = await _codes.identify(value);
         if (!mounted) return;
         if (legacyRole != null) {
-          _authenticate(legacyRole);
+          await _authenticate(legacyRole);
           return;
         }
 
@@ -157,7 +203,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         return;
       }
 
-      _authenticate(role);
+      await _authenticate(role);
     } catch (_) {
       if (!mounted) return;
       state = state.copyWith(
@@ -167,10 +213,60 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  void _authenticate(UserRole role, {String id = '', String name = ''}) {
+  Future<void> _authenticate(
+    UserRole role, {
+    String id = '',
+    String name = '',
+  }) async {
     SyncSession.role = role.name;
-    state = AuthState(user: AppUser(role: role, id: id, name: name));
+    final AppUser user = AppUser(role: role, id: id, name: name);
+    DateTime expiresAt =
+        DateTime.now().toUtc().add(AppConstants.sessionTimeout);
+
+    try {
+      final AuthSession session = await _session.saveSession(
+        user: user,
+        duration: AppConstants.sessionTimeout,
+      );
+      expiresAt = session.expiresAt;
+    } catch (_) {
+      // Si le stockage sécurisé échoue, la session reste ouverte pour cette
+      // exécution ; l'utilisateur devra se reconnecter au prochain démarrage.
+    }
+
+    if (!mounted) return;
+    _scheduleExpiry(expiresAt);
+    state = AuthState(user: user);
     SyncEvents.notifyMutation();
+  }
+
+  void _scheduleExpiry(DateTime expiresAt) {
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
+
+    final Duration remaining =
+        expiresAt.toUtc().difference(DateTime.now().toUtc());
+
+    if (remaining <= Duration.zero) {
+      unawaited(_expireSession());
+      return;
+    }
+
+    _expiryTimer = Timer(remaining, () {
+      unawaited(_expireSession());
+    });
+  }
+
+  Future<void> _expireSession() async {
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
+    try {
+      await _session.clear();
+    } catch (_) {
+      // La session est retirée de l'état quoi qu'il arrive.
+    }
+    SyncSession.role = UserRole.owner.name;
+    if (mounted) state = const AuthState();
   }
 
   void _registerFailure(String message) {
@@ -199,13 +295,22 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   void logout() {
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
     unawaited(_syncAuth.logout());
+    unawaited(_session.clear());
     SyncSession.role = UserRole.owner.name;
     state = const AuthState();
   }
 
   void clearError() {
     if (state.error != null) state = state.copyWith(clearError: true);
+  }
+
+  @override
+  void dispose() {
+    _expiryTimer?.cancel();
+    super.dispose();
   }
 }
 
@@ -214,6 +319,7 @@ final StateNotifierProvider<AuthNotifier, AuthState> authProvider =
   (Ref ref) => AuthNotifier(
     ref.watch(secureCodeServiceProvider),
     ref.watch(syncAuthServiceProvider),
+    ref.watch(secureSessionServiceProvider),
   ),
 );
 

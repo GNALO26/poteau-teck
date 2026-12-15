@@ -31,6 +31,9 @@ abstract final class AppConstants {
   static const int maxLoginAttempts = 5;
   static const Duration lockoutDuration = Duration(seconds: 30);
 
+  /// Durée de validité d'une session ouverte sur l'appareil (7 jours).
+  static const Duration sessionTimeout = Duration(days: 7);
+
   static const int quoteValidityDays = 30;
   static const int slabAlertDays = 21;
 
@@ -40,6 +43,7 @@ abstract final class AppConstants {
 
 /// Chemins de navigation (go_router).
 abstract final class AppRoutes {
+  static const String splash = '/splash';
   static const String login = '/login';
   static const String home = '/home';
   static const String locations = '/documents/locations';

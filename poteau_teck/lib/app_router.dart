@@ -10,6 +10,7 @@ import 'data/models/enums.dart';
 import 'data/models/rental_document.dart';
 import 'features/alerts/alerts_page.dart';
 import 'features/auth/login_page.dart';
+import 'features/auth/splash_page.dart';
 import 'features/bilans/bilans_page.dart';
 import 'features/clients/clients_page.dart';
 import 'features/documents/document_detail_page.dart';
@@ -51,12 +52,18 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
     redirect: (BuildContext context, GoRouterState state) {
       final AuthState authState = ref.read(authProvider);
       final String location = state.matchedLocation;
+
+      if (authState.restoring) {
+        return location == AppRoutes.splash ? null : AppRoutes.splash;
+      }
+
       final bool loggingIn = location == AppRoutes.login;
+      final bool onSplash = location == AppRoutes.splash;
 
       if (!authState.isAuthenticated) {
         return loggingIn ? null : AppRoutes.login;
       }
-      if (loggingIn) return AppRoutes.home;
+      if (loggingIn || onSplash) return AppRoutes.home;
 
       if (!authState.isOwner) {
         final bool ownerOnly = location == AppRoutes.bilans ||
@@ -97,6 +104,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       );
     },
     routes: <RouteBase>[
+      GoRoute(
+        path: AppRoutes.splash,
+        builder: (BuildContext context, GoRouterState state) =>
+            const SplashPage(),
+      ),
       GoRoute(
         path: AppRoutes.login,
         builder: (BuildContext context, GoRouterState state) =>

@@ -11,6 +11,7 @@ import '../data/sync/sync_events.dart';
 import '../data/sync/sync_models.dart';
 import '../data/sync/sync_session.dart';
 import '../data/sync/sync_store.dart';
+import 'auth_provider.dart';
 import 'storage_providers.dart';
 
 class SyncStatus {
@@ -308,6 +309,7 @@ class _SyncLifecycleState extends ConsumerState<SyncLifecycle>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(authProvider.notifier).checkSessionValidity());
       unawaited(ref.read(syncProvider.notifier).syncNow());
     }
   }
