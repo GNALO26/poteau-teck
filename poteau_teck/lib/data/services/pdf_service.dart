@@ -16,6 +16,7 @@ class PdfService {
   pw.Font? _semiBold;
   pw.Font? _bold;
   pw.Font? _extraBold;
+  Uint8List? _brandLogo;
 
   static final PdfColor _green = PdfColor.fromInt(0xFF1F7A4D);
   static final PdfColor _greenDeep = PdfColor.fromInt(0xFF145A38);
@@ -43,6 +44,12 @@ class PdfService {
     _semiBold = pw.Font.ttf(data[2]);
     _bold = pw.Font.ttf(data[3]);
     _extraBold = pw.Font.ttf(data[4]);
+    try {
+      final ByteData logo = await rootBundle.load('assets/icon/app_icon.png');
+      _brandLogo = logo.buffer.asUint8List();
+    } catch (_) {
+      _brandLogo = null;
+    }
   }
 
   pw.Font _fontFor(int weight) {
@@ -247,19 +254,30 @@ class PdfService {
               fit: pw.BoxFit.contain,
             ),
           )
-        : pw.Container(
-            width: 46,
-            height: 46,
-            alignment: pw.Alignment.center,
-            decoration: pw.BoxDecoration(
-              color: _green,
-              borderRadius: pw.BorderRadius.circular(7),
-            ),
-            child: pw.Text(
-              'PT',
-              style: _style(15, weight: 800, color: PdfColors.white),
-            ),
-          );
+        : _brandLogo != null
+            ? pw.ClipRRect(
+                horizontalRadius: 7,
+                verticalRadius: 7,
+                child: pw.Image(
+                  pw.MemoryImage(_brandLogo!),
+                  width: 46,
+                  height: 46,
+                  fit: pw.BoxFit.cover,
+                ),
+              )
+            : pw.Container(
+                width: 46,
+                height: 46,
+                alignment: pw.Alignment.center,
+                decoration: pw.BoxDecoration(
+                  color: _green,
+                  borderRadius: pw.BorderRadius.circular(7),
+                ),
+                child: pw.Text(
+                  'PT',
+                  style: _style(15, weight: 800, color: PdfColors.white),
+                ),
+              );
 
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,

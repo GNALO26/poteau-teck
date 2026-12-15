@@ -42,6 +42,7 @@ flutter:
 
   assets:
     - assets/fonts/
+    - assets/icon/app_icon.png
 
   fonts:
     - family: Manrope
