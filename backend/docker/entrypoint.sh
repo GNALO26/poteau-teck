@@ -10,9 +10,18 @@ fi
 
 chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
 
-if [ "${RUN_SETUP:-false}" = "true" ]; then
-    php artisan poteau:setup --no-interaction
-fi
+# Initialisation idempotente MongoDB (index + seed) à chaque démarrage.
+# Désactivable avec RUN_SETUP=false. Fonctionne même sans Pre-Deploy Command.
+RUN_SETUP_NORMALIZED="$(printf '%s' "${RUN_SETUP:-true}" | tr '[:upper:]' '[:lower:]')"
+case "$RUN_SETUP_NORMALIZED" in
+    false|0|no)
+        echo "==> poteau:setup ignoré (RUN_SETUP=${RUN_SETUP})."
+        ;;
+    *)
+        echo "==> Initialisation MongoDB (php artisan poteau:setup)..."
+        php artisan poteau:setup --no-interaction
+        ;;
+esac
 
 php artisan config:cache
 php artisan route:cache
