@@ -121,6 +121,15 @@ avec `php artisan key:generate --show` ou collée depuis Render.
 le Blueprint utilise `dockerfilePath: ./Dockerfile` et non
 `./backend/Dockerfile`.
 
+**Alternative si `Pre-Deploy Command` n'est pas disponible** (offre gratuite
+ou formulaire manuel) : ajouter la variable d'environnement `RUN_SETUP=true`.
+Le script `docker/entrypoint.sh` exécute alors
+`php artisan poteau:setup --no-interaction` à chaque démarrage du conteneur
+(commande idempotente). Les logs de démarrage affichent `Index MongoDB
+vérifiés.` puis `Données initiales vérifiées.`. Sur l'offre gratuite, le
+service s'endort après 15 minutes d'inactivité : prévoir un palier payant
+pour un usage réel.
+
 ## 3. Vérifications après déploiement
 
 1. `GET https://<service>.onrender.com/up` → 200.
